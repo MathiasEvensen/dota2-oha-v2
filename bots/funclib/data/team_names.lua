@@ -4,7 +4,7 @@ local Customize = require( GetScriptDirectory()..'/funclib/systems/custom_loader
 
 local Dota2Teams = { }
 
-Dota2Teams.defaultPostfix = 'OHA' -- Open Hyper AI.
+Dota2Teams.defaultPostfix = 'OHA2' -- Open Hyper AI v2 (lets you see in game that v2, not the workshop OHA, is loaded)
 Dota2Teams.maxTeamSize = 12 -- e.g. for 12 v 12
 
 -- List should have a least 4 teams for better performance.

@@ -67,7 +67,10 @@ function GetDesire()
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
 	local res = GetDesireHelper()
 	-- Fu.Utils.SetCachedVars(cacheKey, res)
-	return RemapValClamped(Fu.GetHP(bot) * res, 0, 1, BOT_MODE_DESIRE_NONE, res)
+	-- v2: this used to be RemapValClamped(HP * res, 0, 1, 0, res) = HP * res * res, i.e. at most 0.36,
+	-- which lost against laning / farm / team roam nearly always -> supports almost never warded.
+	if res <= 0 then return BOT_MODE_DESIRE_NONE end
+	return res * RemapValClamped(Fu.GetHP(bot), 0.3, 0.8, 0.3, 1.0)
 end
 function GetDesireHelper()
     if not X.IsSuitableToWard() then
