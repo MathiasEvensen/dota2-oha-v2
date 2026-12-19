@@ -1,0 +1,391 @@
+##### PATCH 7.41c
+## GENERAL: Mechanics
+  - Units with flying vision no longer ignore vision restrictions of Roshan's pits. They can no longer see into them from outside and vice versa
+    - Affects Clockwerk during Jetpack, Drow Ranger's Glacier, Monkey King during Tree Dance, Night Stalker during Dark Ascension, Treant Protector's Eyes in the Forest, and Visage's Familiars
+## GENERAL: Tormentor
+  - Tormentor: Alleviation: Max health regen increased from 2% to 2.25%
+  - Tormentor: Alleviation: Duration increased from 10s to 15s
+## ITEMS
+* item_bloodstone (Bloodstone)
+    - Health bonus increased from +600 to +625
+    - Bloodpact cooldown increased from 30s to 35s
+    - Spell Weakness Aura damage from spells taken decreased from 12% to 10%
+* item_boots_of_bearing (Boots of Bearing)
+    - Swiftness Aura allied movement speed decreased from 20 to 15
+* item_crellas_crozier (Crella's Crozier)
+    - Rite of Rumusque movement speed steal increased from 5% to 6%
+* item_disperser (Disperser)
+    - Suppress duration decreased from 5s to 4s
+* item_essence_distiller (Essence Distiller)
+    - Soul Release radius when ground targeted increased from 400 to 450
+* item_harpoon (Harpoon)
+    - Draw Forth can no longer move the Harpoon caster if they are rooted/leashed/bound
+      - Still affects rooted/leashed/bound targets
+* item_heart (Heart of Tarrasque)
+    - Recipe cost increased from 600 to 700. Total cost increased from 5100g to 5200g
+* item_mage_slayer (Mage Slayer)
+    - Mage Slayer damage per second decreased from 40 to 35
+* item_silver_edge (Silver Edge)
+    - Shadow Walk bonus movement speed decreased from 25% to 22%
+    - Shadow Walk cooldown increased from 20s to 22s
+* item_shivas_guard (Shiva's Guard)
+    - Freezing Aura attack speed reduction decreased from 45 to 40
+* item_soul_ring (Soul Ring)
+    - Cooldown increased from 25s to 30s
+* item_specialists_array (Specialist's Array)
+    - Agility bonus increased from +12 to +15
+## NEUTRAL_ITEMS
+* item_enhancement_crude (Crude)
+    - Intelligence penalty increased from 6% to 9%
+* item_enhancement_greedy (Greedy)
+    - Mana bonus decreased from 200/250 to 150/200
+* item_enhancement_tough (Tough)
+    - Damage bonus decreased from +7/10/13/16 to +6/9/12/15
+## HEROES
+* HERO npc_dota_hero_antimage (Anti-Mage)
+  > antimage_persectur (Persecutor)
+      - Minimum mana threshold for slow improved from 50% to 60%
+* HERO npc_dota_hero_bane (Bane)
+  > bane_brain_sap (Brain Sap)
+      - Mana Cost decreased from 120/130/140/150 to 105/120/135/150
+* HERO npc_dota_hero_drow_ranger (Drow Ranger)
+  > drow_ranger_frost_arrows (Frost Arrows)
+      - Bonus Damage increased from 10/15/20/25 to 12/18/24/30
+  > drow_ranger_wave_of_silence (Gust)
+      - Mana Cost decreased from 70 to 55
+* HERO npc_dota_hero_juggernaut (Juggernaut)
+  > juggernaut_blade_fury (Blade Fury)
+      - Damage per second increased from 80/110/140/170 to 85/115/145/175
+* HERO npc_dota_hero_mirana (Mirana)
+  > mirana_arrow (Sacred Arrow)
+      - Damage increased from 60/150/240/330 to 60/160/260/360
+  T  - Level 15 Talent Leap Attack Speed increased from +90 to +100
+  T  - Level 20 Talent Celestial Quiver Damage increased from +40 to +50
+* HERO npc_dota_hero_morphling (Morphling)
+  > morphling_waveform (Waveform)
+      - Will now be cast in the desired direction, if the target location is further than the cast range
+* HERO npc_dota_hero_nevermore (Shadow Fiend)
+  > nevermore_shadowraze1 (Shadowraze)
+      - Mana Cost decreased from 80 to 75
+  > nevermore_dark_lord (Presence of the Dark Lord)
+      - Armor Reduction rescaled from 3/4/5/6 to 2.5/4/5.5/7
+* HERO npc_dota_hero_phantom_lancer (Phantom Lancer)
+  > phantom_lancer_phantom_edge (Phantom Rush)
+      - Aghanim's Scepter bonus max rush distance decreased from +625 to +575  [From 1225/1300/1375/1450 to 1175/1250/1325/1400]
+* HERO npc_dota_hero_puck (Puck)
+  T  - Level 15 Talent -15s Dream Coil Cooldown replaced with +2% Puckish Health and Mana Restoration
+  T  - Level 25 Talent Dream Coil Pierces Debuff Immunity replaced with -30s Dream Coil Cooldown
+* HERO npc_dota_hero_razor (Razor)
+  T  - Level 15 Talent Static Link Damage Steal increased from +5 to +6
+  T  - Level 20 Talent Storm Surge Slow and Damage increased from +30% to +35%
+* HERO npc_dota_hero_sand_king (Sand King)
+    - Base Attack Speed decreased from 110 to 100
+  > sandking_scorpion_strike (Stinger)
+      - Slow Duration rescaled from 4/5/6/7s to 5s
+  > sandking_epicenter (Epicenter)
+      - Base Radius decreased from 500 to 450
+* HERO npc_dota_hero_storm_spirit (Storm Spirit)
+  > storm_spirit_galvanized (Galvanized)
+      - Now gains a charge every 3 levels
+  T  - Level 10 Talent Overload Attack/Movement Speed Slow increased from +20/20% to +25/25%
+* HERO npc_dota_hero_sven (Sven)
+  > sven_storm_bolt (Storm Hammer)
+      - Mana Cost decreased from 110/115/120/125 to 110
+* HERO npc_dota_hero_tiny (Tiny)
+    - Base Attack Speed decreased from 90 to 85
+  > tiny_grow (Grow)
+      - Toss Bonus Damage increased from 50/175/300 to 50/200/350
+  T  - Level 10 Talent +8 Strength replaced with +2 Tree Grab Attacks
+  T  - Level 15 Talent -8% Grow Attack Speed Reduction replaced with +10 Strength
+* HERO npc_dota_hero_vengefulspirit (Vengeful Spirit)
+  > vengefulspirit_command_aura (Vengeance Aura)
+      - Self Bonus increased from 20% to 25%
+* HERO npc_dota_hero_windrunner (Windranger)
+  T  - Level 25 Talent Focus Fire Cooldown Advance on Kills decreased from 18s to 16s
+  T  - Level 25 Talent Powershot Max HP Execution Threshold increased from 15% to 16%
+* HERO npc_dota_hero_kunkka (Kunkka)
+  > kunkka_admirals_rum (Admiral's Rum)
+      - Cooldown decreased from 60.5s - 0.5s per level to 50.5s - 0.5s per level
+* HERO npc_dota_hero_lina (Lina)
+  > lina_light_strike_array (Light Strike Array)
+      - Damage increased from 80/120/160/200 to 80/125/170/215
+  > lina_laguna_blade (Laguna Blade)
+      - Damage increased from 380/565/750 to 400/580/760
+* HERO npc_dota_hero_slardar (Slardar)
+  > slardar_slithereen_crush (Slithereen Crush)
+      - Cooldown increased from 7s to 8.5/8/7.5/7s
+* HERO npc_dota_hero_tidehunter (Tidehunter)
+    - Base Mana Regen decreased by 0.5
+* HERO npc_dota_hero_witch_doctor (Witch Doctor)
+  > witch_doctor_voodoo_restoration (Voodoo Restoration)
+      - Radius increased from 500/550/600/650 to 650
+* HERO npc_dota_hero_lich (Lich)
+  > lich_sinister_gaze (Sinister Gaze)
+      - Mana Drain per second increased from 20% to 25%
+* HERO npc_dota_hero_tinker (Tinker)
+  > tinker_deploy_turrets (Deploy Turrets)
+      - Updated sound effects
+* HERO npc_dota_hero_beastmaster (Beastmaster)
+    - Base Strength decreased from 25 to 24
+      - Damage at level 1 decreased from 50-54 to 49-53
+    - Drums of Slom: Damage Radius decreased from 600 to 525
+    - Drums of Slom: Drum Hit Damage decreased from 80 to 70
+  > beastmaster_wild_axes (Wild Axes)
+      - Mana Cost increased from 50/55/60/65 to 65
+  > beastmaster_summon_razorback (Summon Razorback)
+      - Boar Attack Damage decreased from 30/45/60/75 to 24/41/58/75
+* HERO npc_dota_hero_queenofpain (Queen of Pain)
+    - Base Agility decreased from 22 to 20
+  > queenofpain_shadow_strike (Shadow Strike)
+      - Cooldown rescaled from 13/10/7/4s to 11/9/7/5s
+      - Aghanim's Scepter AoE decreased from 375 to 300
+* HERO npc_dota_hero_venomancer (Venomancer)
+  > venomancer_poison_sting (Poison Sting)
+      - Movement Slow decreased from 10% to 8%
+  > venomancer_snakebite (Snakebite)
+      - Damage per second rescaled from 20/25/30/35 to 10/20/30/40
+  T  - Level 15 Talent Poison Sting Slow increased from +7% to +10%
+  T  - Level 20 Talent +40% Snakebite Damage replaced with +100 Snakebite Initial Damage
+* HERO npc_dota_hero_faceless_void (Faceless Void)
+  T  - Level 20 Talent Time Walk Cooldown Reduction decreased from 1.25s to 1s
+  T  - Level 20 Talent Attack Speed during Chronosphere decreased from +100 to +80
+* HERO npc_dota_hero_phantom_assassin (Phantom Assassin)
+    - Base Agility increased from 21 to 22
+      - Damage at level 1 increased from 56-58 to 57-59
+  T  - Level 10 Talent Phantom Strike Duration increased from +0.6 to +0.8s
+* HERO npc_dota_hero_templar_assassin (Templar Assassin)
+    - Base Movement Speed increased from 310 to 315
+* HERO npc_dota_hero_viper (Viper)
+  > viper_nose_dive (Nosedive)
+      - Cooldown increased from 20s to 25s
+* HERO npc_dota_hero_furion (Nature's Prophet)
+  > furion_force_of_nature (Nature's Call)
+      - Mana Cost decreased from 100 to 85/90/95/100
+      - Treant Bonus Hero Damage increased from 4/8/12/16 to 6/10/14/18
+  T  - Level 20 Talent Sprout Damage increased from +170 to +220
+  T  - Level 20 Talent Wrath of Nature Cooldown Reduction increased from 15s to 20s
+* HERO npc_dota_hero_dark_seer (Dark Seer)
+    - Base Intelligence increased from 22 to 23
+      - Damage at level 1 increased from 53-59 to 54-60
+* HERO npc_dota_hero_omniknight (Omniknight)
+  > omniknight_martyr (Repel)
+      - Cooldown decreased from 40/36/32/28s to 40/35/30/25s
+  > omniknight_hammer_of_purity (Hammer of Purity)
+      - Damage increased from 20/40/60/80 to 25/45/65/85
+* HERO npc_dota_hero_huskar (Huskar)
+    - Base Health Regen decreased by 0.25
+* HERO npc_dota_hero_broodmother (Broodmother)
+  > broodmother_insatiable_hunger (Insatiable Hunger)
+      - Spiderling Radius increased from 800 to 1200
+  > broodmother_sticky_snare (Spinner's Snare)
+      - Mana Cost decreased from 100 to 70
+* HERO npc_dota_hero_bounty_hunter (Bounty Hunter)
+  > bounty_hunter_shuriken_toss (Shuriken Toss)
+      - Mana Cost increased from 75/80/85/90 to 75/85/95/105
+  > bounty_hunter_wind_walk (Shadow Walk)
+      - Bonus Speed increased from 8/12/16/20% to 11/14/17/20%
+  > bounty_hunter_track (Track)
+      - Mana Cost decreased from 60 to 50
+* HERO npc_dota_hero_weaver (Weaver)
+  > weaver_the_swarm (The Swarm)
+      - Mana Cost decreased from 110 to 110/105/100/95
+* HERO npc_dota_hero_jakiro (Jakiro)
+    - Strength gain increased from 2.5 to 2.6
+  > jakiro_macropyre (Macropyre)
+      - Mana Cost decreased from 250/350/450 to 225/325/425
+* HERO npc_dota_hero_batrider (Batrider)
+    - Base Movement Speed decreased from 320 to 310
+  > batrider_sticky_napalm (Sticky Napalm)
+      - Aghanim's Shard building damage decreased from 25% to 20%
+  > batrider_firefly (Firefly)
+      - Damage per second decreased from 25/50/75/100 to 20/40/60/80
+  > batrider_flaming_lasso (Flaming Lasso)
+      - Total Damage decreased from 200/350/500 to 125/250/375
+* HERO npc_dota_hero_spectre (Spectre)
+    - Base Agility increased from 26 to 29
+      - Damage at level 1 increased from 49-53 to 52-56
+  > spectre_dispersion (Dispersion)
+      - Damage rescaled from 8/12/16/20% to 9/12/15/18%
+* HERO npc_dota_hero_ancient_apparition (Ancient Apparition)
+  > ancient_apparition_ice_blast (Ice Blast)
+      - Path Radius increased from 275 to 300
+      - Base Area of Effect Radius increased from 275 to 300
+  T  - Level 20 Talent Chilling Touch Damage increased from +80 to +100
+* HERO npc_dota_hero_doom_bringer (Doom)
+  > doom_bringer_scorched_earth (Scorched Earth)
+      - Bonus HP Regen decreased from 7/8/9/10 to 6.66
+* HERO npc_dota_hero_gyrocopter (Gyrocopter)
+  > gyrocopter_afterburner (Afterburner)
+      - Duration increased from 4s to 5s
+* HERO npc_dota_hero_alchemist (Alchemist)
+  > alchemist_goblins_greed (Greevil's Greed)
+      - Bonus base/max Extra Gold per melted Scepter decreased from +6 to +3
+  > alchemist_acid_spray (Acid Spray)
+      - Cooldown rescaled from 22/21/20/19s to 21s
+  > alchemist_chemical_rage (Chemical Rage)
+      - Bonus Health Regen decreased from 60/90/120 to 50/85/120
+* HERO npc_dota_hero_invoker (Invoker)
+    - Base Movement Speed decreased from 285 to 280
+* HERO npc_dota_hero_obsidian_destroyer (Outworld Destroyer)
+  > obsidian_destroyer_objurgation (Objurgation)
+      - Mana Cost decreased from 250 to 175
+  > obsidian_destroyer_sanity_eclipse (Sanity's Eclipse)
+      - Radius increased from 450/500/550 to 500/525/550
+  T  - Level 20 Talent Astral Imprisonment Mana Capacity Steal increased from 10% to 12%
+* HERO npc_dota_hero_lycan (Lycan)
+  > lycan_feral_impulse (Feral Impulse)
+      - Health Regen increased from 1/3/5/7 to 2/4/6/8
+  T  - Level 10 Talent Wolves Damage increased from +10 to +14
+  T  - Level 15 Talent Summon Wolves Health increased from +350 to +375
+* HERO npc_dota_hero_brewmaster (Brewmaster)
+  > brewmaster_primal_split (Primal Split)
+      - Cancel Split now has a 3s initial cooldown
+* HERO npc_dota_hero_lone_druid (Lone Druid)
+  > lone_druid_spirit_bear (Summon Spirit Bear)
+      - Mana Cost increased from 75 to 100
+  > lone_druid_spirit_link (Spirit Link)
+      - Shared Lifesteal now follows general lifesteal rules and has a creep penalty of 40%
+  > lone_druid_savage_roar (Savage Roar)
+      - Aghanim's Shard buff duration decreased from 5s to 4s
+      - Aghanim's Shard bonus movement speed decreased from 15% to 10%
+  T  - Level 10 Talent -25s Summon Spirit Bear Cooldown replaced with +5s True Form Duration
+* HERO npc_dota_hero_chaos_knight (Chaos Knight)
+  > chaos_knight_chaos_strike (Chaos Strike)
+      - Critical Max increased from 140/180/220/260% to 150/190/230/270%
+* HERO npc_dota_hero_treant (Treant Protector)
+  > treant_eyes_in_the_forest (Eyes In The Forest)
+      - Added AoE indicator to cast
+  T  - Level 10 Talent Living Armor Heal Per Second decreased from +4 to +3
+* HERO npc_dota_hero_ogre_magi (Ogre Magi)
+    - Strength gain decreased from 4.2 to 4.0
+* HERO npc_dota_hero_rubick (Rubick)
+    - Agility gain decreased from 2.5 to 2.2
+  T  - Level 15 Talent Fade Bolt Cooldown Reduction increased from 3s to 4s
+  T  - Level 15 Talent Stolen Spells Mana Cost Reduction decreased from 50% to 40%
+  T  - Level 25 Talent Curiosity Bonuses decreased from 2x to 1.5x
+* HERO npc_dota_hero_keeper_of_the_light (Keeper of the Light)
+    - Base Movement Speed decreased from 315 to 310
+* HERO npc_dota_hero_wisp (Io)
+  > wisp_tether (Tether)
+      - HP/Mana Transfer decreased from 60/80/100/120% to 55/75/95/115%
+  > wisp_spirits (Spirits)
+      - Now remembers the radius of the spirits between casts
+* HERO npc_dota_hero_troll_warlord (Troll Warlord)
+  > troll_warlord_whirling_axes_ranged (Whirling Axes (Ranged))
+      - Mana Cost decreased from 60 to 50
+  > troll_warlord_whirling_axes_melee (Whirling Axes (Melee))
+      - Damage increased from 50/100/150/200 to 75/120/165/210
+* HERO npc_dota_hero_centaur (Centaur Warrunner)
+    - Base Strength increased from 27 to 28
+      - Damage at level 1 increased from 63-65 to 64-66
+    - Strength gain increased from 4.2 to 4.3
+  T  - Level 25 Talent Hoof Stomp Duration increased from +0.8s to +1.0s
+* HERO npc_dota_hero_magnataur (Magnus)
+  > magnataur_shockwave (Shockwave)
+      - Slow Duration increased from 0.4/0.6/0.8/1.0s to 0.55/0.7/0.85/1.0s
+  T  - Level 15 Talent All Attributes per hero hit with Reverse Polarity increased from +12 to +14
+* HERO npc_dota_hero_shredder (Timbersaw)
+    - Base Damage increased by 2
+      - Damage at level 1 decreased from 46-50 to 48-52
+    - Base Intelligence increased from 23 to 24
+  > shredder_reactive_armor (Reactive Armor)
+      - Bonus HP Regen increased from 0.4/0.5/0.6/0.7 to 0.5/0.6/0.7/0.8
+* HERO npc_dota_hero_bristleback (Bristleback)
+  > bristleback_warpath (Warpath)
+      - Damage per stack decreased from 15/20/25 to 12/16/20
+  > bristleback_hairball (Hairball)
+      - Cooldown increased from 13s to 15s
+  T  - Level 25 Talent Bristleback Damage Threshold Reduction increased from 25 to 30
+* HERO npc_dota_hero_tusk (Tusk)
+  > tusk_drinking_buddies (Drinking Buddies)
+      - No longer castable while rooted
+* HERO npc_dota_hero_skywrath_mage (Skywrath Mage)
+  > skywrath_mage_mystic_flare (Mystic Flare)
+      - Cooldown decreased from 60/40/20s to 55/35/15s
+* HERO npc_dota_hero_abaddon (Abaddon)
+    - Base Intelligence increased by 1
+      - Damage at level 1 unchanged at 49-59
+  T  - Level 10 Talent Curse of Avernus DPS increased from +25 to +30
+* HERO npc_dota_hero_elder_titan (Elder Titan)
+  > elder_titan_echo_stomp (Echo Stomp)
+      - Damage increased from 60/100/140/180 to 65/110/155/200
+      - Aghanim's Shard with alt-cast no longer swaps the position if Elder Titan is rooted
+* HERO npc_dota_hero_techies (Techies)
+    - Base Mana Regen decreased by 0.5
+    - Intelligence gain decreased from 3.0 to 2.7
+      - Damage gain per level decreased from 3.3 to 3.2
+  > techies_mutually_assured_destruction (M.A.D.)
+      - Mana Pool as Regen rescaled from 0.08% + 0.02% per level to 0.1% + 0.01% per level
+  > techies_reactive_tazer (Reactive Tazer)
+      - Explosion Radius decreased from 450 to 400
+* HERO npc_dota_hero_ember_spirit (Ember Spirit)
+    - Base Strength decreased from 22 to 21
+* HERO npc_dota_hero_earth_spirit (Earth Spirit)
+    - Base Strength increased from 22 to 23
+      - Damage at level 1 increased from 47-51 to 48-52
+* HERO npc_dota_hero_phoenix (Phoenix)
+  > phoenix_dying_light (Dying Light)
+      - Missing Health as Damage decreased from 4% to 3.5%
+  > phoenix_sun_ray (Sun Ray)
+      - Max Health as Heal per second decreased from 0.5/1/1.5/2% to 0.4/0.8/1.2/1.6%
+  > phoenix_supernova (Supernova)
+      - Damage per second decreased from 60/90/120 to 50/80/110
+* HERO npc_dota_hero_winter_wyvern (Winter Wyvern)
+  > winter_wyvern_splinter_blast (Splinter Blast)
+      - Movement Slow decreased from 28/32/36/40% to 27/30/33/36%
+  T  - Level 10 Talent Cold Embrace Base Heal per Second decreased from +20 to +15
+* HERO npc_dota_hero_arc_warden (Arc Warden)
+    - Base Agility increased from 20 to 22
+      - Damage at level 1 increased from 51-57 to 52-58
+* HERO npc_dota_hero_monkey_king (Monkey King)
+    - Base Agility decreased from 24 to 23
+      - Damage at level 1 decreased from 53-57 to 52-56
+  > monkey_king_primal_spring (Primal Spring)
+      - Movement Slow decreased from 35/50/65/80% to 30/40/50/60%
+* HERO npc_dota_hero_dark_willow (Dark Willow)
+  > dark_willow_terrorize (Terrorize)
+      - Radius increased from 400/450/500 to 450/500/550
+* HERO npc_dota_hero_pangolier (Pangolier)
+    - Base Health Regen decreased by 1.0
+  > pangolier_swashbuckle (Swashbuckle)
+      - Mana Cost increased from 75/80/85/90 to 85/90/95/100
+  > pangolier_rollup (Roll Up)
+      - Mana Cost increased from 50 to 75
+  T  - Level 10 Talent Lucky Shot Armor Reduction decreased from +3 to +2
+* HERO npc_dota_hero_hoodwink (Hoodwink)
+    - Base Damage increased by 3
+    - Base Agility decreased from 25 to 22
+      - Damage at level 1 unchanged at 47-54
+  > hoodwink_sharpshooter (Sharpshooter)
+      - Knockback to Hoodwink won't be applied if Hoodwink is rooted
+* HERO npc_dota_hero_snapfire (Snapfire)
+    - Base Damage increased by 2
+      - Damage at level 1 increased from 51-57 to 53-59
+* HERO npc_dota_hero_mars (Mars)
+  > mars_dauntless (Dauntless)
+      - HP Regen per extra enemy increased from 40% to 50%
+  > mars_spear (Spear of Mars)
+      - Mana Cost decreased from 100/110/120/130 to 90/100/110/120
+* HERO npc_dota_hero_dawnbreaker (Dawnbreaker)
+    - Base Damage decreased by 1
+      - Damage at level 1 decreased from 56-60 to 55-59
+  > dawnbreaker_solar_guardian (Solar Guardian)
+      - Landing Stun Duration decreased from 1.4/1.6/1.8s to 1.2/1.4/1.6s
+* HERO npc_dota_hero_marci (Marci)
+  > marci_bodyguard (Bodyguard)
+      - Cast Range increased from 500 to 600
+  T  - Level 15 Talent Dispose Damage increased from +100 to +115
+* HERO npc_dota_hero_primal_beast (Primal Beast)
+  > primal_beast_trample (Trample)
+      - Damage AoE decreased from 230 to 200
+* HERO npc_dota_hero_muerta (Muerta)
+    - Base Attack Speed decreased from 115 to 110
+  > muerta_supernatural (Supernatural)
+      - Maximum Stack Count increased from 1 per hero level to 5 + 1 per hero level
+* HERO npc_dota_hero_largo (Largo)
+  T  - Level 20 Talent +200 Catchy Lick Damage replaced with 2x Catchy Lick Charges
+  T  - Level 25 Talent 2x Catchy Lick Charges replaced with 2x Frogstomp Stomps / Interval
+* HERO 1961 ()
+    - Gold/Experience Bounty increased from 175 + 8 per Spirit Bear level up to 165 + 10 per Spirit Bear level
+  T  - Level 25 Talent Demolish Bonus Building Damage decreased from +20% to +15%
+## NEUTRAL CREEPS

@@ -1,0 +1,185 @@
+##### PATCH 7.42a
+## GENERAL: Global Mechanics
+  - Vector-targeted abilities that are reflected will now reflect in the opposite direction of the initial cast (Walrus Kick, Nightmare, and Rebound. Dead Shot already did this)
+  - Damaging neutral creeps while under the effect of Smoke of Deceit will now make them attempt to flee
+## ITEMS
+* item_bloodslinger (Bloodslinger)
+    - Sling Grenade Health Cost increased from 75 to 100
+* item_skadi (Eye of Skadi)
+    - All Attributes bonus decreased from +35 to +32
+* item_horn_of_battle_greater (Greater Horn of Battle)
+    - Now correctly states that it summons Super Creeps when used, and Mega Creeps when all enemy barracks are destroyed
+## NEUTRAL_ITEMS
+* item_safety_bubble (Safety Bubble)
+    - Bubbled Up damage taken by barrier on illusions now is amplified by the illusion's incoming damage taken percentage
+## HEROES
+* HERO npc_dota_hero_juggernaut (Juggernaut)
+  > juggernaut_bladeform (Bladeform)
+      - Max Stacks increased from 10 to 12
+  > juggernaut_healing_ward (Healing Ward)
+      - Mana Cost decreased from 120 to 110
+* HERO npc_dota_hero_morphling (Morphling)
+    - Aghanim's Scepter no longer triggers additional casts on certain abilities
+      - Chen's Holy Persuasion
+      - Enchantress' Enchant
+      - Phantom Assassin's Phantom Strike
+      - Snapfire's Gobble Up
+      - Spirit Breaker's Charge of Darkness
+      - Spirit Breaker's Planar Pocket
+      - Underlord’s Fiend’s Gate Portal
+  > morphling_replicate (Morph)
+      - No longer allows Morphling to Multicast when morphed into Ogre Magi
+* HERO npc_dota_hero_phantom_lancer (Phantom Lancer)
+  > phantom_lancer_illusory_armaments (Illusory Armaments)
+      - Damage decreased from 17% + 2% per 3 levels to 15% + 2% per 3 levels
+* HERO npc_dota_hero_sand_king (Sand King)
+  > sandking_burrowstrike (Burrowstrike)
+      - Aghanim's Scepter Stinger damage decreased from 75% to 70%
+* HERO npc_dota_hero_sven (Sven)
+  > sven_wrath_of_god (Wrath of God)
+      - Damage per Strength rescaled from 0.08 + 0.02 per level to 0.15 + 0.01 per level  [From 0.1-0.68 to 0.16-0.45]
+  > sven_gods_strength (God's Strength)
+      - Slow Resistance decreased from 40% to 30%
+* HERO npc_dota_hero_lina (Lina)
+    - Base Strength increased from 20 to 21
+    - Agility gain increased from 2.4 to 2.6
+  > lina_flame_cloak (Flame Cloak)
+      - Magic Resistance increased from 35% to 40%
+      - Duration increased from 7s to 8s
+* HERO npc_dota_hero_shadow_shaman (Shadow Shaman)
+  > shadow_shaman_shackles (Shackles)
+      - Cooldown increased from 14/13/12/11s to 15/14/13/12s
+* HERO npc_dota_hero_riki (Riki)
+    - Base Agility decreased from 30 to 26
+      - Damage at level 1 decreased from 52-56 to 48-52
+  > riki_smoke_screen (Smoke Screen)
+      - Cooldown increased from 15/14/13/12s to 16/15/14/13s
+  > riki_backstab (Cloak and Dagger)
+      - Bonus XP Hero Kill decreased from 130/260/390 to 100/200/300
+      - Bonus XP Assist decreased from 100 to 50
+* HERO npc_dota_hero_enigma (Enigma)
+  T  - Level 20 Talent Eidolon Damage decreased from +30 to +25
+* HERO npc_dota_hero_necrolyte (Necrophos)
+  > necrolyte_reapers_scythe (Reaper's Scythe)
+      - Cooldown decreased from 100s to 95s
+* HERO npc_dota_hero_beastmaster (Beastmaster)
+  > beastmaster_summon_thunderhide (Summon Ancient Thunderhide)
+      - Thunderhide Base Health decreased from 2200 to 2100
+      - Thunderhide Base Magic Resistance decreased from 35% to 30%
+      - Slam Slow Duration decreased from 4s (3s for heroes) to 2s
+* HERO npc_dota_hero_faceless_void (Faceless Void)
+  > faceless_void_time_dilation (Time Dilation)
+      - Bonus DPS per Stack increased from 6/8/10/12 to 9/10/11/12
+* HERO npc_dota_hero_skeleton_king (Wraith King)
+    - Agility gain decreased from 1.7 to 1.5
+  > skeleton_king_bone_guard (Bone Guard)
+      - Mana Cost increased from 70/80/90/100 to 70/85/100/115
+* HERO npc_dota_hero_phantom_assassin (Phantom Assassin)
+  > phantom_assassin_stifling_dagger (Stifling Dagger)
+      - Attack Damage decreased from 30/45/60/75% to 25/40/55/70%
+  > phantom_assassin_phantom_strike (Phantom Strike)
+      - Bonus Attack Speed decreased from 80/120/160/200 to 75/100/125/150
+* HERO npc_dota_hero_dazzle (Dazzle)
+    - Base Intelligence reduced from 25 to 23
+      - Damage at level 1 decreased from 47-53 to 46-52
+  > dazzle_nothl_projection (Nothl Projection)
+      - Aghanim's Shard bonus cast range and leash range decreased from 250/500 to 200/450  [Total Cast Range: from 700 to 650; Total Leash Range: from 2100 to 2050]
+  T  - Level 10 Talent Shadow Wave Cast Range decreased from +125 to +100
+* HERO npc_dota_hero_furion (Nature's Prophet)
+  T  - Level 10 Talent Wrath of Nature Base Damage increased from +25 to +30
+* HERO npc_dota_hero_omniknight (Omniknight)
+    - Agility Gain decreased from 1.7 to 1.5
+* HERO npc_dota_hero_huskar (Huskar)
+  > huskar_burning_spear (Burning Spear)
+      - Max Health Burn increased from 0.5% to 0.6%
+  > huskar_life_break (Life Break)
+      - Cooldown decreased from 16/14/12s to 15/13/11s
+      - Magic Resistance while leaping increased from 60% to 80%
+* HERO npc_dota_hero_broodmother (Broodmother)
+  > broodmother_spawn_spiderlings (Spawn Spiderlings)
+      - Mana cost increased from 100 to 100/125/150
+* HERO npc_dota_hero_gyrocopter (Gyrocopter)
+  > gyrocopter_flak_cannon (Flak Cannon)
+      - Cooldown decreased from 25s to 24s
+* HERO npc_dota_hero_lycan (Lycan)
+  > lycan_pack_hunter (Pack Hunter)
+      - Now marks can only be applied by Lycan's units within 1200 units of him
+        - Still benefit from attacking marked units even outside of this radius
+      - Can now be dispelled
+* HERO npc_dota_hero_brewmaster (Brewmaster)
+  > brewmaster_thunder_clap (Thunder Clap)
+      - Movement Slow rescaled from 15/30/45/60% to 20/30/40/50%
+      - Attack Slow rescaled from 15/30/45/60 to 20/30/40/50
+* HERO npc_dota_hero_shadow_demon (Shadow Demon)
+  > shadow_demon_disruption (Disruption)
+      - Bonus Base Damage decreased from 20/35/50/65 to 15/30/45/60
+* HERO npc_dota_hero_lone_druid (Lone Druid)
+    - Moving Aghanim's Scepter from Lone Druid to Spirit Bear and vice versa puts the item on a 6s cooldown, preventing it from being used
+* HERO npc_dota_hero_chaos_knight (Chaos Knight)
+  > chaos_knight_armageddon (Ahead, Armageddon)
+      - Now is refreshed on Phantasm cast
+      - Now can be used only once per Phantasm cast
+* HERO npc_dota_hero_meepo (Meepo)
+    - Base Movement Speed decreased from 310 to 305
+    - Agility gain decreased from 2.1 to 2.0
+  > meepo_divided_we_stand (Divided We Stand)
+      - Experience penalty time increased from 5s to 10s
+* HERO npc_dota_hero_naga_siren (Naga Siren)
+  > naga_siren_eelskin (Eelskin)
+      - Evasion per Naga increased from 4% + 0.1% per level to 5% + 0.1% per level
+      - Radius increased from 900 to 1200
+* HERO npc_dota_hero_visage (Visage)
+    - Intelligence gain decreased from 2.9 to 2.6
+      - Damage gain per level decreased from 3.1 to 3.0
+  > visage_silent_as_the_grave (Silent as the Grave)
+      - Cooldown increased from 45.75s - 0.75s per level to 45.5s - 0.5s per level  [From 45-23.25s to 45-30.5s]
+* HERO npc_dota_hero_medusa (Medusa)
+  > medusa_stone_gaze (Stone Gaze)
+      - Duration decreased from 5/5.5/6s to 4.5/5/5.5s
+* HERO npc_dota_hero_troll_warlord (Troll Warlord)
+  > troll_warlord_berserkers_rage (Berserker's Rage)
+      - Bonus Move Speed decreased from 15/25/35/45 to 15/20/25/30
+  > troll_warlord_battle_trance (Battle Trance)
+      - Movement Speed Bonus decreased from 35% to 30%
+* HERO npc_dota_hero_centaur (Centaur Warrunner)
+  T  - Level 10 Talent Health Regen increased from +4 to +4.5
+  T  - Level 20 Talent Stampede Cooldown Reduction increased from 25s to 30s
+* HERO npc_dota_hero_shredder (Timbersaw)
+    - Attacks that miss Timbersaw (due to evasion, blindness, or uphill disadvantage) now provide Reactive Armor stacks
+* HERO npc_dota_hero_bristleback (Bristleback)
+    - Base Intelligence increased from 14 to 15
+  T  - Level 25 Talent Bristleback Damage Threshold Reduction increased from 30 to 35
+* HERO npc_dota_hero_abaddon (Abaddon)
+  > abaddon_withering_mist (Withering Mist)
+      - Max Health Restoration Reduction decreased from 40% + 1% per level to 35% + 1% per level
+  > abaddon_aphotic_shield (Aphotic Shield)
+      - Cooldown increased from 12/10/8/6s to 13/11/9/7s
+  T  - Level 10 Talent Curse of Avernus DPS decreased from +25 to +20
+* HERO npc_dota_hero_grimstroke (Grimstroke)
+  > grimstroke_dark_artistry (Stroke of Fate)
+      - Base Damage rescaled from 100/160/220/280 to 110/160/210/260
+  > grimstroke_soul_chain (Soulbind)
+      - Cast Range rescaled from 700/800/900 to 800
+  > grimstroke_dark_portrait (Dark Portrait)
+      - Illusion Bonus Movespeed decreased from 30% to 25%
+* HERO npc_dota_hero_snapfire (Snapfire)
+  > snapfire_firesnap_cookie (Firesnap Cookie)
+      - Cooldown decreased from 18/17/16/15s to 17/16/15/14s
+  > snapfire_lil_shredder (Lil' Shredder)
+      - Mana Cost decreased from 70/80/90/100 to 60/65/70/75
+* HERO npc_dota_hero_primal_beast (Primal Beast)
+  > primal_beast_colossal (Colossal)
+      - Slow Resistance per 100 Max Health decreased from 1% to 0.75%
+* HERO npc_dota_hero_kez (Kez)
+    - Base Intelligence decreased from 20 to 18
+    - Intelligence gain increased from 1.7 to 1.9
+  > kez_talon_toss (Talon Toss)
+      - Damage increased from 60/120/180/240 to 80/140/200/260
+* HERO npc_dota_hero_largo (Largo)
+  > largo_amphibian_rhapsody (Amphibian Rhapsody)
+      - Max Stacks rescaled from 5 to 4/5/6
+* HERO 1961 ()
+  > lone_druid_spirit_bear_summon_druid (Summon Lone Druid)
+      - Now Lone Druid drops Everlasting items (Divine Rapier, Gem of True Sight) before his spirit is stored with the Spirit Bear
+## NEUTRAL CREEPS
+* {"name": "npc_dota_neutral_radigull", "localized_name": "Radigull", "neutral_creep_notes": [{"indent_level": 1, "note": "Eggstremism Fuse Duration increased from 2s to 2.5s"}]}

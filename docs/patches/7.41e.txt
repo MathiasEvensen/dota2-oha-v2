@@ -1,0 +1,314 @@
+##### PATCH 7.41e
+## GENERAL: Twin Gates
+  - Channeling the Twin Gate can now be interrupted by root
+## GENERAL: Tormentor
+  - Now disjoints projectiles when moving between chasms
+## ITEMS
+* item_abyssal_blade (Abyssal Blade)
+    - Strength bonus increased from +26 to +30
+* item_butterfly (Butterfly)
+    - Agility bonus decreased from +35 to +30
+    - Damage bonus increased from +25 to +30
+* item_chasm_stone (Chasm Stone)
+    - Cost increased from 800 to 900
+* item_shivas_guard (Shiva's Guard)
+    - Recipe cost decreased from 1350 to 1250. Total cost unchanged at 4500g
+* item_gungir (Gleipnir)
+    - Recipe cost decreased from 400 to 300. Total cost unchanged at 4650g
+* item_crellas_crozier (Crella's Crozier)
+    - Rite of Rumusque movement speed steal duration increased from 1.5s to 2s
+    - Rite of Rumusque Putrefaction Aura effect increased from 75% to 90%
+* item_rapier (Divine Rapier)
+    - Spell Amplification from multiple Divine Rapiers no longer stacks
+* item_skadi (Eye of Skadi)
+    - Cold Attack attack speed slow increased from 20% to 25%
+* item_hand_of_midas (Hand of Midas)
+    - Attack Speed bonus increased from +35 to +40
+* item_heavens_halberd (Heaven's Halberd)
+    - Disarm cooldown decreased from 16s to 15s
+* item_hurricane_pike (Hurricane Pike)
+    - Hurricane Thrust buff duration decreased from 6s to 5s
+* item_kaya (Kaya)
+    - Mana Regen Amplification decreased from 30% to 20%
+* item_meteor_hammer (Meteor Hammer)
+    - Mana Regen Amplification decreased from 35% to 25%
+* item_kaya_and_sange (Kaya and Sange)
+    - Mana Regen Amplification decreased from 40% to 30%
+* item_yasha_and_kaya (Yasha and Kaya)
+    - Mana Regen Amplification decreased from 40% to 30%
+* item_mask_of_madness (Mask of Madness)
+    - Berserk movement speed bonus on ranged heroes decreased from 8% to 6%
+    - Berserk now provides 15% slow resistance for ranged heroes and 30% for melee heroes, instead of 30% for any hero
+* item_orb_of_frost (Orb of Frost)
+    - Frost no longer applies when attacking allies
+    - Frost health restoration reduction increased from 13% to 15%
+* item_orb_of_corrosion (Orb of Corrosion)
+    - Corrosion health restoration reduction increased from 16% to 18%
+* item_orb_of_venom (Orb of Venom)
+    - Poison Attack damage per second increased from 10 to 12
+* item_refresher_shard (Refresher Shard)
+    - No longer provides +12 Health Regen, +6 Mana Regen, or +20 Damage
+* item_satanic (Satanic)
+    - Unholy Rage cooldown increased from 30s to 40s
+* item_smoke_of_deceit (Smoke of Deceit)
+    - Disguise now has a fixed duration and is not affected by buff duration amplification
+* item_urn_of_shadows (Urn of Shadows)
+    - Mana Regen bonus decreased from +1.25 to +1
+    - When in Stash, no longer grants charges from nearby hero deaths
+* item_essence_distiller (Essence Distiller)
+    - When in Stash, no longer grants charges from nearby hero deaths
+* item_spirit_vessel (Spirit Vessel)
+    - When in Stash, no longer grants charges from nearby hero deaths
+* item_veil_of_discord (Veil of Discord)
+    - Spell Weakness mana cost decreased from 50 to 25
+## NEUTRAL_ITEMS
+# Artifacts
+* item_foragers_kit (Forager's Kit)
+    - Forage time decreased from 1s to 0.75s
+    - 
+* item_conjurers_catalyst (Conjurer's Catalyst)
+    - Spellover non-hero explosion damage decreased from 30 to 20  [From 39 to 26 with Dormant Curio]
+    - Spellover damage threshold on illusions now only considers pre-amplification damage
+* item_enchanters_bauble (Enchanter's Bauble)
+    - Enchant recraft bonus decreased from 40% to 35%  [From 52% to 45.5% with Dormant Curio]
+    - 
+* item_heavy_blade (Witchbane)
+    - Cleanse cooldown decreased from 40s to 30s
+# Enchantments
+* item_enhancement_greedy (Greedy)
+    - GPM Bonus decreased from +75/100 to +65/90
+    - 
+* item_enhancement_feverish (Feverish)
+    - No longer increases Mana Cost/Lost by 7%
+    - Now decreases maximum mana by 20%
+## HEROES
+* HERO npc_dota_hero_axe (Axe)
+    - Base Agility decreased from 20 to 18
+  > axe_battle_hunger (Battle Hunger)
+      - Damage per second decreased from 12/18/24/30 to 12/16/20/24
+* HERO npc_dota_hero_bane (Bane)
+  > bane_ichor_of_nyctasha (Ichor of Nyctasha)
+      - Max Terrors per hero increased from 5 to 6
+      - Status Resistance per Terror decreased from 5% to 4%
+  > bane_nightmare (Nightmare)
+      - Duration decreased from 3.5/4.5/5.5/6.5s to 3/4/5/6s
+      - Now completely disables the target's sight, instead of overriding the vision range value
+  > bane_fiends_grip (Fiend's Grip)
+      - Aghanim's Scepter cooldown reduction decreased from 45s to 40s
+* HERO npc_dota_hero_drow_ranger (Drow Ranger)
+  > drow_ranger_multishot (Multishot)
+      - Mana Cost increased from 50/70/90/110 to 70/85/100/115
+      - Arrow Range rescaled from 1.75x Drow Ranger's Attack Range to 475 + 1x Drow Ranger's Attack Range
+      - Arrow Base Damage Bonus decreased from 100/120/140/160% to 80/100/120/140%
+* HERO npc_dota_hero_morphling (Morphling)
+  > morphling_replicate (Morph)
+      - Cooldown decreased from 140/100/60s to 125/90/55s
+      - Aghanim's Scepter illusion no longer has illusion vision penalty
+* HERO npc_dota_hero_nevermore (Shadow Fiend)
+    - Base Intelligence decreased from 18 to 16
+  > nevermore_shadowraze1 (Shadowraze)
+      - Stack duration decreased from 7s to 6s
+  T  - Level 25 Talent Shadowraze Applies Attack Damage no longer applies attack modifiers or procs
+* HERO npc_dota_hero_phantom_lancer (Phantom Lancer)
+  > phantom_lancer_juxtapose (Juxtapose)
+      - Aghanim's Shard cooldown increased from 15s to 18s
+* HERO npc_dota_hero_puck (Puck)
+  > puck_illusory_orb (Illusory Orb)
+      - Cooldown increased from 11/10/9/8s to 12/11/10/9s
+* HERO npc_dota_hero_tiny (Tiny)
+    - Base Health Regen decreased by 1.0
+* HERO npc_dota_hero_vengefulspirit (Vengeful Spirit)
+  > vengefulspirit_command_aura (Vengeance Aura)
+      - Aghanim's Scepter illusion no longer has illusion vision penalty
+* HERO npc_dota_hero_zuus (Zeus)
+  > zuus_thundergods_wrath (Thundergod's Wrath)
+      - Damage decreased from 300/475/650 to 275/425/575
+  > zuus_lightning_hands (Lightning Hands)
+      - Toggling on/off no longer breaks invisibility and can be done while silenced
+      - Bonus Attack Speed decreased from 30 to 20
+* HERO npc_dota_hero_lina (Lina)
+    - Base Agility decreased from 23 to 21
+* HERO npc_dota_hero_witch_doctor (Witch Doctor)
+  > witch_doctor_maledict (Maledict)
+      - Level 20 Talent Maledict bursts deal 75% damage in a 800 AoE now considers illusions as creep targets and bursts from them will not deal damage
+* HERO npc_dota_hero_sniper (Sniper)
+  > sniper_concussive_grenade (Concussive Grenade)
+      - Can now be cast while rooted, but will not knock Sniper back if he is under the effect of root
+* HERO npc_dota_hero_necrolyte (Necrophos)
+  > necrolyte_sadist (Sadist)
+      - HP/Mana Regen decreased from 3.7 + 0.3 per level to 3.8 + 0.2 per level
+  > necrolyte_death_seeker (Death Seeker)
+      - Cast Range decreased from 750 to 600
+* HERO npc_dota_hero_beastmaster (Beastmaster)
+  T  - Level 20 Talent Damage to Beastmaster and his summons decreased from +30 to +25
+  T  - Level 25 Talent Primal Roar Cooldown Reduction decreased from 25s to 20s
+* HERO npc_dota_hero_queenofpain (Queen of Pain)
+  > queenofpain_shadow_strike (Shadow Strike)
+      - Mana Cost decreased from 100/110/120/130 to 100/105/110/115
+  > queenofpain_sonic_wave (Sonic Wave)
+      - Damage from two Sonic Waves cast in quick succession now stack
+* HERO npc_dota_hero_venomancer (Venomancer)
+  > venomancer_snakebite (Snakebite)
+      - Initial Damage increased from 40/60/80/100 to 40/70/100/130
+* HERO npc_dota_hero_death_prophet (Death Prophet)
+    - Agility gain increased from 2.0 to 2.3
+      - Damage gain per level increased from 3.6 to 3.7
+* HERO npc_dota_hero_phantom_assassin (Phantom Assassin)
+  > phantom_assassin_blur (Blur)
+      - Now cannot be dispelled
+* HERO npc_dota_hero_pugna (Pugna)
+    - Base Intelligence increased from 26 to 27
+      - Damage at level 1 increased from 47-54 to 48-55
+* HERO npc_dota_hero_templar_assassin (Templar Assassin)
+  > templar_assassin_trap_teleport (Psionic Projection)
+      - Can now be now interrupted by root
+* HERO npc_dota_hero_dragon_knight (Dragon Knight)
+  > dragon_knight_wyrms_wrath (Wyrm's Wrath)
+      - AoE Bonus increased from 25/50/75/100 to 30/60/90/120
+* HERO npc_dota_hero_rattletrap (Clockwerk)
+  > rattletrap_power_cogs (Power Cogs)
+      - Mana Burn decreased from 40/80/120/160 to 40/75/110/145
+      - Cogs Travel Distance decreased from 1000 to 850/900/950/1000
+      - Cogs Day/Night Vision decreased from 1600/600 to 800/400
+      - Cogs no longer block creep camps
+* HERO npc_dota_hero_omniknight (Omniknight)
+  > omniknight_hammer_of_purity (Hammer of Purity)
+      - Heal Amount improved from 35% over 5s to 40% over 4s
+* HERO npc_dota_hero_night_stalker (Night Stalker)
+  > night_stalker_crippling_fear (Crippling Fear)
+      - Radius decreased from 375 to 350
+* HERO npc_dota_hero_weaver (Weaver)
+  > weaver_threads_of_fate (Threads of Fate)
+      - Thread Break Distance increased from 900 to 890 + 10 per hero level
+* HERO npc_dota_hero_jakiro (Jakiro)
+    - Intelligence gain increased from 3.0 to 3.3
+* HERO npc_dota_hero_batrider (Batrider)
+  > batrider_smoldering_resin (Smoldering Resin)
+      - No longer applies when attacking allies
+* HERO npc_dota_hero_spectre (Spectre)
+  > spectre_haunt (Haunt)
+      - Illusion Damage rescaled from 30/50/70% to 35/50/65%
+  T  - Level 25 Talent All Spectre Illusion Damage decreased from +15% to +12%
+* HERO npc_dota_hero_ancient_apparition (Ancient Apparition)
+  > ancient_apparition_ice_blast (Ice Blast)
+      - Cooldown decreased from 60/50/40s to 50/45/40s
+* HERO npc_dota_hero_doom_bringer (Doom)
+    - Attack Range decreased from 200 to 175
+  > doom_bringer_infernal_blade (Infernal Blade)
+      - Base Burn Damage increased from 15/30/45/60 to 18/34/50/66
+      - Max HP As Damage rescaled from 1/2/3/4% to 0.5/1.75/3/4.25%
+* HERO npc_dota_hero_gyrocopter (Gyrocopter)
+  > gyrocopter_rocket_barrage (Rocket Barrage)
+      - Mana Cost decreased from 85 to 75
+  > gyrocopter_homing_missile (Homing Missile)
+      - Mana Cost decreased from 120/130/140/150 to 120
+      - Cooldown decreased from 30/24/18/12s to 26/21/16/11s
+* HERO npc_dota_hero_invoker (Invoker)
+  > invoker_ghost_walk (Ghost Walk)
+      - Duration decreased from 60s to 50s
+      - Aghanim's Shard no longer increases radius
+* HERO npc_dota_hero_obsidian_destroyer (Outworld Destroyer)
+  > obsidian_destroyer_objurgation (Objurgation)
+      - Now has an instant cast and no longer cancels movement  [Used to have 0.2s cast point]
+      - Barrier increased from 120/180/240/300 to 150/200/250/300
+      - Cooldown decreased from 36/34/32/30 to 36/33/30/27s
+* HERO npc_dota_hero_lone_druid (Lone Druid)
+  T  - Level 15 Talent Savage Roar Cooldown Reduction decreased from 5s to 4s
+  T  - Level 20 Talent Savage Roar Radius decreased from +150 to +125
+* HERO npc_dota_hero_chaos_knight (Chaos Knight)
+  > chaos_knight_chaos_bolt (Chaos Bolt)
+      - Bolt Speed increased from 700 to 900
+* HERO npc_dota_hero_treant (Treant Protector)
+    - Base Attack Speed decreased from 100 to 90
+  > treant_leech_seed (Leech Seed)
+      - Root duration decreased from 0.9/1.1/1.3/1.5s to 0.75/1.0/1.25/1.5s
+  > treant_living_armor (Living Armor)
+      - Mana Cost increased from 65/70/75/80 to 80
+* HERO npc_dota_hero_undying (Undying)
+    - Base Movement Speed decreased from 300 to 295
+  > undying_flesh_golem (Flesh Golem)
+      - Bonus Movement Speed increased from 20 to 25
+* HERO npc_dota_hero_keeper_of_the_light (Keeper of the Light)
+  > keeper_of_the_light_chakra_magic (Chakra Magic)
+      - Cooldown increased from 19/16/13/10s to 20/17/14/11s
+  > keeper_of_the_light_radiant_bind (Solar Bind)
+      - Cast Range decreased from 850 to 750
+* HERO npc_dota_hero_visage (Visage)
+  > visage_stone_form_self_cast (Stone Form)
+      - No longer breaks Visage's invisibility when used to order Familiars to execute
+* HERO npc_dota_hero_medusa (Medusa)
+  > medusa_split_shot (Split Shot)
+      - Toggling on/off no longer breaks invisibility and can be done while silenced
+* HERO npc_dota_hero_troll_warlord (Troll Warlord)
+    - Base Agility increased from 23 to 24
+      - Damage on level 1 increased from 50-58 to 51-59
+  > troll_warlord_switch_stance (Battle Stance)
+      - Toggling between stances no longer breaks invisibility
+  > troll_warlord_battle_trance (Battle Trance)
+      - Now also grants 35% Slow Resistance
+* HERO npc_dota_hero_centaur (Centaur Warrunner)
+  > centaur_double_edge (Double Edge)
+      - Aghanim's Shard Buff duration decreased from 15s to 12s
+  > centaur_return (Retaliate)
+      - Strength Return Damage decreased from 16/24/32/40% to 14/21/28/35%
+* HERO npc_dota_hero_magnataur (Magnus)
+  > magnataur_horn_toss (Horn Toss)
+      - Damage increased from 300 to 325
+* HERO npc_dota_hero_elder_titan (Elder Titan)
+  > elder_titan_momentum (Momentum)
+      - Bonus Speed to Armor increased from 5% + 0.5% per level to 7% + 0.5% per level
+  > elder_titan_ancestral_spirit (Astral Spirit)
+      - Return Astral Spirit and Move Astral Spirit sub-abilities no longer break Elder Titan's invisibility when used
+* HERO npc_dota_hero_legion_commander (Legion Commander)
+    - Base Strength increased from 24 to 25
+      - Damage at level 1 increased from 57-61 to 58-62
+    - Strength gain decreased from 3.1 to 3.0
+    - Base Attack Speed increased from 100 to 105
+  T  - Level 25 Talent Duel Refreshes Cooldown On Victory replaced with Duel Advances Cooldown by 30s On Victory
+* HERO npc_dota_hero_ember_spirit (Ember Spirit)
+    - Base Movement Speed decreased from 300 to 295
+* HERO npc_dota_hero_earth_spirit (Earth Spirit)
+    - Base Intelligence decreased from 18 to 17
+  T  - Level 20 Talent Magnetize Damage & Duration decreased from +30% to +25%
+* HERO npc_dota_hero_abyssal_underlord (Underlord)
+  > abyssal_underlord_dark_portal (Fiend's Gate)
+      - Gate channeling can now be interrupted by root
+* HERO npc_dota_hero_oracle (Oracle)
+  > oracle_fates_edict (Fate's Edict)
+      - Fate's Edict that was cast on Oracle or his ally is now dispellable by enemies
+  > oracle_false_promise (False Promise)
+      - Cast Range increased from 700/800/900 to 800/850/900
+* HERO npc_dota_hero_grimstroke (Grimstroke)
+  > grimstroke_dark_portrait (Dark Portrait)
+      - No longer has illusion vision penalty
+* HERO npc_dota_hero_hoodwink (Hoodwink)
+  > hoodwink_mistwoods_wayfarer (Mistwoods Wayfarer)
+      - Redirect Chance decreased from 14% + 1% per level to 14.25% + 0.75% per level
+  > hoodwink_sharpshooter (Sharpshooter)
+      - Mana Cost increased from 100/150/200 to 150/200/250
+  > hoodwink_hunters_boomerang (Hunter's Boomerang)
+      - Cooldown increased from 18s to 20s
+* HERO npc_dota_hero_snapfire (Snapfire)
+  > snapfire_scatterblast (Scatterblast)
+      - Initial Blast Width is no longer increased by bonuses to AoE
+      - Point Blank Damage Bonus decreased from 30% to 25%
+  > snapfire_firesnap_cookie (Firesnap Cookie)
+      - Impact Damage decreased from 75/150/225/300 to 60/130/200/270
+  > snapfire_mortimer_kisses (Mortimer Kisses)
+      - Damage per glob decreased from 180/270/360 to 170/250/330
+  T  - Level 10 Talent Mortimer Kisses Burn DPS decreased from +35 to +30
+  T  - Level 15 Talent -3s Firesnap Cookie Cooldown replaced with +125 Cast Range
+  T  - Level 25 Talent Mortimer Kisses Launched decreased from +8 to +6
+* HERO npc_dota_hero_mars (Mars)
+    - Intelligence gain increased from 2.2 to 2.4
+* HERO npc_dota_hero_ringmaster (Ringmaster)
+  > ringmaster_impalement (Impalement Arts)
+      - Damage per Second (Creeps) rescaled from 85/90/95/100 to 60/75/90/105
+* HERO npc_dota_hero_muerta (Muerta)
+  > muerta_gunslinger (Gunslinger)
+      - Toggling on/off no longer breaks invisibility
+* HERO 1961 ()
+    - Base Armor decreased by 1
+  > lone_druid_spirit_bear_demolish (Demolish)
+      - Bonus Building Damage decreased from 30% to 20%
+## NEUTRAL CREEPS
