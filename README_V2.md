@@ -111,6 +111,7 @@ On low votes, several bonuses grew with game time no matter which difficulty you
 * Neutral item timings are pulled toward the real game timings.
 * Fixed a bug where dynamic difficulty read an undefined global `victim` and threw an error on every bot death. Because of that,
   death bonuses never ran.
+* The "levels" award now uses the 7.42 XP-per-level table (66 600 XP to reach level 30). The old table was out of date.
 
 ---
 
