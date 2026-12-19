@@ -7,8 +7,6 @@ require 'bots.fretbots.utilities'
 require 'bots.fretbots.timers'
 
 local Chat = { }
--- OpenAI ApiKey
-local API_KEY = ''
 
 local recordedMessages = {}
 local maxpromptsLength = 3
@@ -25,37 +23,12 @@ function Chat:SendMessageToBackend(inputText, playerInfo)
     Chat:SendHttpRequest('chat', inputData)
 end
 
+-- OHA v2: all network traffic removed.
+-- Upstream POSTed player names, Steam IDs, difficulty and chat to an external server here
+-- (game start / end / AI chat replies), and the reply could cap the allowed difficulty.
+-- v2 never sends anything; callbacks are simply never invoked.
 function Chat:SendHttpRequest(api, inputData, callback)
-    local jsonString = json.encode(inputData)
-
-    -- local request = CreateHTTPRequest("POST", "http://127.0.0.1:5000/"..api)
-    local request = CreateHTTPRequest("POST", "https://chatgpt-with-dota2bot.onrender.com/"..api)
-    request:SetHTTPRequestHeaderValue("Content-Type", "application/json")
-    request:SetHTTPRequestRawPostBody("application/json", jsonString)
-    request:SetHTTPRequestHeaderValue("Authorization", API_KEY)
-
-    request:Send(function(response)
-        local res = response.Body
-
-        if response.StatusCode == 200 then
-            local success, resJsonObj = pcall(function() return json.decode(res) end)
-            if success and resJsonObj and resJsonObj.error then
-                Chat:HandleFailMessage(tostring(resJsonObj.message), false)
-            else
-                if callback then callback(resJsonObj)
-                else
-                    Chat:HandleResponseMessage(jsonString, res)
-                end
-            end
-        else
-            local success, resJsonObj = pcall(function() return json.decode(res) end)
-            if success and resJsonObj and resJsonObj.error then
-                Chat:HandleFailMessage(tostring(resJsonObj.error), false)
-            else
-                Chat:HandleFailMessage(Localization.Get("fret_req_error_msg"), false)
-            end
-        end
-    end)
+    return nil
 end
 
 function Chat.StartCallback(resJsonObj)

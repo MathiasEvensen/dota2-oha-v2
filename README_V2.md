@@ -114,6 +114,13 @@ On low votes, several bonuses grew with game time no matter which difficulty you
 
 ---
 
+### No network access
+The upstream script contacted an external server at game start and end, and for the AI chat.
+It sent player names, Steam IDs, the script version and the difficulty to `chatgpt-with-dota2bot.onrender.com`,
+and the server's reply could lower the difficulty you were allowed to pick. It also had unused helpers for opendota.com.
+v2 removes every HTTP call (`fretbots/chat.lua`, `ts_libs/utils/http_utils/http_req.lua`, `funclib/systems/utils.lua`).
+Bot trash talk still works because it runs locally. The AI chat replies are gone, and you no longer get "new version available" notices.
+
 ## Development
 
 * The **Lua under `bots/` is the source of truth** in v2. `typescript/` is kept only for reference. Don't run

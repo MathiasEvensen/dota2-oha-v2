@@ -1472,19 +1472,10 @@ function ____exports.DetermineEnemyBotRole(bot)
     end
     return estimatedRole.role
 end
+-- OHA v2: QueryCounters (opendota.com) and InitiStats (uuid server) removed - no network access.
 function ____exports.QueryCounters(heroId)
-    log("heroId=%s", heroId)
-    Request:RawGetRequest(
-        ("https://api.opendota.com/api/heroes/" .. tostring(heroId)) .. "/matchups",
-        function(res)
-            ____exports.PrintTable(res)
-        end
-    )
 end
 function ____exports.InitiStats()
-    Request:GetUUID(function(uuid)
-        log("uuid=%s", uuid)
-    end)
 end
 function ____exports.GetLoneDruid(bot)
     local res = ____exports.LoneDruid[bot:GetPlayerID()]

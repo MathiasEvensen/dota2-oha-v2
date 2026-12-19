@@ -31,29 +31,12 @@ end
 function Request.GetUUID(self, callback)
     return ____exports.Request:RawPostRequest(____exports.Request.BASE_URL .. "/uuid", callback)
 end
+-- OHA v2: network access removed. These are no-ops so nothing can leave the machine.
 function Request.RawPostRequest(self, url, callback, postData)
-    local reqData = JSON.encode(postData)
-    local req = CreateRemoteHTTPRequest(url)
-    req:SetHTTPRequestRawPostBody("application/json", reqData)
-    req:Send(function(result)
-        log("Raw %s Result: %s", url, result)
-        local resultData = JSON.decode(result)
-        log("Jsonified result: %s", resultData)
-        if callback then
-            callback(result)
-        end
-    end)
-    return req
+    return nil
 end
 function Request.RawGetRequest(self, url, callback)
-    local req = CreateRemoteHTTPRequest(url)
-    req:Send(function(result)
-        log("Raw %s Result: %s", url, result)
-        if callback then
-            callback(result)
-        end
-    end)
-    return req
+    return nil
 end
 Request.UUID = nil
 Request.BASE_URL = "http://127.0.0.1:5000/"
