@@ -56,7 +56,7 @@ function GetDesireHelper()
 	local nAliveAlly = 0
 
 	local nTormentorSpawnInterval = Fu.IsModeTurbo() and 5 or 10
-	local nTormentorSpawnTime = Fu.IsModeTurbo() and 10 or 20
+	local nTormentorSpawnTime = Fu.IsModeTurbo() and 7.5 or 15 -- 7.42: first spawn 20:00 -> 15:00
 
 	local nHumanCountInLoc = 0
 	local nAttackingTormentorCount = 0

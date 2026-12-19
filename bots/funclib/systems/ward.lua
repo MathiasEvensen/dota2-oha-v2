@@ -693,6 +693,50 @@ function X.GetPossibleSentryWardSpots(bot)
 	return possibleSpots
 end
 
+-- v2: proactive dewarding. Humans sentry the spots the *enemy* likes to ward on our side of the map,
+-- not only the spots where our own observers died. Each enemy spot is re-checked at most every 5 min.
+local tDewardChecked = {}
+local function DewardKey(v) return tostring(math.floor(v.x / 50))..':'..tostring(math.floor(v.y / 50)) end
+
+function X.MarkDewardChecked(spot)
+	if spot ~= nil and spot.deward_key ~= nil then
+		tDewardChecked[spot.deward_key] = DotaTime()
+	end
+end
+
+function X.GetProactiveSentrySpots(bot)
+	local out = {}
+	if DotaTime() < 5 * 60 then return out end
+
+	local enemyLists
+	if GetTeam() == TEAM_RADIANT then
+		enemyLists = { WardLocationsEarlyGame__Dire, BaseWardSpots_Dire }
+	else
+		enemyLists = { WardLocationsEarlyGame__Radiant, BaseWardSpots_Radiant }
+	end
+
+	local ourAncient = GetAncient(GetTeam())
+	local enemyAncient = GetAncient(GetOpposingTeam())
+	for _, list in pairs(enemyLists) do
+		for _, spot in pairs(list) do
+			local loc = spot.location
+			local key = DewardKey(loc)
+			if (tDewardChecked[key] == nil or DotaTime() - tDewardChecked[key] > 300)
+			and GetUnitToLocationDistance(bot, loc) < 3000
+			and IsLocationPassable(loc)
+			-- only spots that watch our half of the map (closer to our ancient than theirs)
+			and (ourAncient == nil or enemyAncient == nil
+				or GetUnitToLocationDistance(ourAncient, loc) <= GetUnitToLocationDistance(enemyAncient, loc) + 1500)
+			and not X.IsOtherWardClose(loc, 'npc_dota_sentry_wards', 1000, true, false)
+			and not Fu.Site.IsLocationHaveTrueSight(loc)
+			then
+				table.insert(out, { location = loc, plant_time_obs = 0, plant_time_sentry = 0, deward_key = key })
+			end
+		end
+	end
+	return out
+end
+
 function X.GetClosestSentryWardSpot(bot, spots)
 	local cDist = 100000
 	local cTarget = nil

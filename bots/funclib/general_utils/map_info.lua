@@ -2,7 +2,7 @@
 local function Init(Fu)
 
 local RadiantFountain = Vector( -6619, -6336, 384 )
-local DireFountain = Vector( 6928, 6372, 392 )
+local DireFountain = Vector( 6714, 6161, 392 ) -- 7.42: Dire fountain moved ~300 units toward the Dire Ancient (was 6928, 6372)
 local DireBottomTormentorLoc = Vector(7714, -6016, 392)
 local RadiantTopTormentorLoc = Vector(-7678, 6337, 392)
 

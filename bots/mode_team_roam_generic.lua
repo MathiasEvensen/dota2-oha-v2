@@ -1890,6 +1890,23 @@ function ItemOpsDesire()
                     if nDropOwner ~= nil and nDropOwner == bot and not string.find(itemName, 'token') then
                         PickedItem = droppedItem
                     end
+                    -- 7.42: Tormentor drops a Greater Horn of Battle (free, cost 0) - grab it if we are the closest bot
+                    if (itemName == 'item_horn_of_battle_greater' or itemName == 'item_roshans_banner')
+                    and Fu.Item.GetEmptyInventoryAmount(bot) > 0 then
+                        local dist = GetUnitToLocationDistance(bot, droppedItem.location)
+                        local closest = true
+                        for i = 1, 5 do
+                            local ally = GetTeamMember(i)
+                            if ally ~= nil and ally ~= bot and ally:IsAlive() and ally:IsBot()
+                            and GetUnitToLocationDistance(ally, droppedItem.location) < dist then
+                                closest = false
+                            end
+                        end
+                        if closest and dist < 1600 then
+                            PickedItem = droppedItem
+                            return RemapValClamped(dist, 1600, 0, BOT_ACTION_DESIRE_MODERATE, BOT_ACTION_DESIRE_VERYHIGH)
+                        end
+                    end
                     if PickedItem ~= nil and GetItemCost(itemName) > minPickItemCost then
                         return RemapValClamped(Fu.Utils.GetLocationToLocationDistance(droppedItem.location, bot:GetLocation()),
                             5000, 0, BOT_ACTION_DESIRE_NONE, BOT_ACTION_DESIRE_VERYHIGH)

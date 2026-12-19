@@ -10,11 +10,11 @@ local Fu = require(GetScriptDirectory()..'/funclib/func_utils')
 -- combined with UNIT_LIST_ALL iteration in a prior rewrite, friendly minions.
 
 function X.GetDesire(bot__)
+    bot = bot__ -- v2: assign first; the cached values below used the previous bot before
 	local nBotHP = Fu.GetHP(bot)
 	local bRetreating = Fu.IsRetreating(bot)
 	local bRealInvis = Fu.IsRealInvisible(bot)
 	local bGoingOnSomeone = Fu.IsGoingOnSomeone(bot)
-    bot = bot__
 
     if Fu.CanNotUseAction(bot) or bot:IsDisarmed() then
         return 0
@@ -304,14 +304,19 @@ function X.GetDesire(bot__)
                     end
                 end
 
+                -- v2 deward: any visible (true-sighted by sentry / dust / gem / tower) enemy ward is fair game.
+                -- Supports go for it more eagerly; cores only when it is close.
                 if (string.find(unitName, 'observer_wards')
                 or string.find(unitName, 'sentry_wards'))
-                and X.IsThereSentry(unit:GetLocation())
+                and (X.IsThereSentry(unit:GetLocation()) or unit:CanBeSeen())
                 then
-                    if not X.IsBeingAttackedByHero(bot) or #tEnemyHeroes <= 1
+                    if (not X.IsBeingAttackedByHero(bot) or #tEnemyHeroes <= 1)
+                    and #tEnemyHeroes <= #tAllyHeroes + 1
                     then
-                        if Fu.IsInRange(bot, unit, botAttackRange * 1.5) then return 0.6 end
-                        return 0.5
+                        local bSupport = not Fu.IsCore(bot)
+                        if Fu.IsInRange(bot, unit, botAttackRange * 1.5) then return bSupport and 0.7 or 0.6 end
+                        if bSupport or Fu.IsInRange(bot, unit, 900) then return 0.55 end
+                        return 0.4
                     end
                 end
 

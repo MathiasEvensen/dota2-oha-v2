@@ -841,31 +841,59 @@ function ItemPurchaseThink()
 	end
 
 	-- Observer and Sentry Wards
-	if Fu.GetPosition(bot) == 4 and DotaTime() > 300 and botWorth < 25000
+	-- v2: both supports buy vision. Pos 5 is the main observer carrier, pos 4 the main sentry
+	-- (deward) carrier, but each also keeps one of the other kind once the laning phase is over.
+	-- If only one support is a bot (human support), that bot carries both kinds.
+	-- Stock check is >= 1 (was > 1, which starved the bots whenever a human bought a ward).
+	local nPos = Fu.GetPosition(bot)
+	if (nPos == 4 or nPos == 5) and botWorth < 28000 and botCourierValue == 0
 	then
-		local wardType = 'item_ward_sentry'
-
-		if GetItemStockCount(wardType) > 1
-		and botGold >= GetItemCost(wardType)
-		and Item.GetEmptyInventoryAmount(bot) >= 2
-		and Item.GetItemCharges(bot, wardType) < 1
-		and botCourierValue == 0
-		then
-			bot:ActionImmediate_PurchaseItem(wardType)
+		local bOtherSupportIsBot = false
+		for i = 1, 5 do
+			local ally = GetTeamMember(i)
+			if ally ~= nil and ally ~= bot and ally:IsBot() then
+				local p = Fu.GetPosition(ally)
+				if (p == 4 or p == 5) and p ~= nPos then bOtherSupportIsBot = true end
+			end
 		end
-	end
 
-	if Fu.GetPosition(bot) == 5 and botWorth < 25000
-	then
-		local wardType = 'item_ward_observer'
+		local nWantObs, nWantSentry = 0, 0
+		if nPos == 5 then
+			nWantObs = 2
+			nWantSentry = (DotaTime() > 8 * 60 or not bOtherSupportIsBot) and 1 or 0
+		else
+			nWantSentry = DotaTime() > 4 * 60 and 2 or 1
+			nWantObs = (DotaTime() > 10 * 60 or not bOtherSupportIsBot) and 1 or 0
+		end
 
-		if GetItemStockCount(wardType) > 1
-		and botGold >= GetItemCost(wardType)
-		and Item.GetEmptyInventoryAmount(bot) >= 2
-		and Item.GetItemCharges(bot, wardType) < 2
-		and botCourierValue == 0
-		then
-			bot:ActionImmediate_PurchaseItem(wardType)
+		local function TryBuyWard(sWard, nWant)
+			if nWant <= 0 then return false end
+			local nHave = Item.GetItemCharges(bot, sWard)
+			-- observers + sentries in one inventory merge into item_ward_dispenser
+			-- (current charges = observers, secondary charges = sentries)
+			for slot = 0, 16 do
+				local hDisp = bot:GetItemInSlot(slot)
+				if hDisp ~= nil and hDisp:GetName() == 'item_ward_dispenser' then
+					if sWard == 'item_ward_observer' then
+						nHave = nHave + hDisp:GetCurrentCharges()
+					else
+						nHave = nHave + hDisp:GetSecondaryCharges()
+					end
+				end
+			end
+			if nHave >= nWant then return false end
+			if GetItemStockCount(sWard) >= 1
+			and botGold >= GetItemCost(sWard)
+			and (nHave > 0 or Item.GetEmptyInventoryAmount(bot) >= 1)
+			then
+				bot:ActionImmediate_PurchaseItem(sWard)
+				return true
+			end
+			return false
+		end
+
+		if not TryBuyWard('item_ward_observer', nWantObs) then
+			TryBuyWard('item_ward_sentry', nWantSentry)
 		end
 	end
 
