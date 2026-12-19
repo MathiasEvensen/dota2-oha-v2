@@ -1,3 +1,5 @@
+> **OHA v2:** these are the original workshop installers. To install v2 use `../../install/` (see README_V2.md).
+
 ## Quick Install Scripts
 
 These scripts create a symbolic link from the Steam Workshop download folder to the Dota 2 vscripts/bots folder. This lets the bot scripts load correctly in Custom Lobbies with **Local Host** server.

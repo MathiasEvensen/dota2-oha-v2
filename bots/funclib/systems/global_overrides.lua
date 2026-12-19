@@ -274,7 +274,10 @@ end
 -- bots "track" heroes through the fog. Treat them as far away instead.
 local FOG_DISTANCE = 100000
 local function IsUnseenEnemy(unit)
-	if unit == nil then return false end
+	if unit == nil or type(unit) == 'userdata' then return false end -- vectors are not units
+	-- buildings stay "known" in the fog for everybody (like the minimap shows them)
+	local okB, isBuilding = pcall(unit.IsBuilding, unit)
+	if not okB or isBuilding then return false end
 	local okSeen, seen = pcall(unit.CanBeSeen, unit)
 	if not okSeen or seen ~= false then return false end
 	local okTeam, team = pcall(unit.GetTeam, unit)
