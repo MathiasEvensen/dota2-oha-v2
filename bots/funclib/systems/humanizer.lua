@@ -148,6 +148,7 @@ local o_GetNearbyHeroes = CDOTA_Bot_Script.GetNearbyHeroes
 
 local tSeen = {} -- hero key -> { first = t, last = t, delay = d }
 local VISIBILITY_GAP = 0.6 -- unseen for longer than this => counts as "appearing" again
+local BLINK_JUMP = 550     -- position jump (units) between two frames that counts as a blink
 local nLastScan = -1
 
 local function Scan()
@@ -160,10 +161,21 @@ local function Scan()
 		local key = HeroKey(unit)
 		if key ~= nil then
 			local s = tSeen[key]
+			local okLoc, loc = pcall(unit.GetLocation, unit)
+			if not okLoc then loc = nil end
 			if s == nil or (now - s.last) > VISIBILITY_GAP then
-				tSeen[key] = { first = now, last = now, delay = H.RollReaction() }
+				tSeen[key] = { first = now, last = now, delay = H.RollReaction(), loc = loc }
 			else
+				-- blink / teleport inside our vision: a sudden jump also needs a reaction time
+				if loc ~= nil and s.loc ~= nil and (now - s.last) < 0.5 then
+					local dx, dy = loc.x - s.loc.x, loc.y - s.loc.y
+					if dx * dx + dy * dy > BLINK_JUMP * BLINK_JUMP then
+						s.first = now
+						s.delay = H.RollReaction()
+					end
+				end
 				s.last = now
+				s.loc = loc
 			end
 		end
 	end

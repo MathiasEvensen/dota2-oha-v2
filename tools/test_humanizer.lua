@@ -12,7 +12,7 @@ UNIT_LIST_ENEMY_HEROES = 7
 UNIT_LIST_ALLIES = 1
 
 local function Unit(team, id, name)
-	return { team = team, id = id, name = name, casting = false, channel = false, visible = true }
+	return { team = team, id = id, name = name, casting = false, channel = false, visible = true, pos = { x = 0, y = 0 } }
 end
 CDOTA_Bot_Script = {}
 function CDOTA_Bot_Script.GetTeam(u) return u.team end
@@ -24,6 +24,7 @@ function CDOTA_Bot_Script.IsUsingAbility(u) return u.casting end
 function CDOTA_Bot_Script.IsChanneling(u) return u.channel end
 function CDOTA_Bot_Script.GetCurrentActiveAbility(u) return u.casting and { name = 'spell' } or nil end
 function CDOTA_Bot_Script.GetDifficulty(u) return BOT_DIFFICULTY_HARD end
+function CDOTA_Bot_Script.GetLocation(u) return u.pos end
 local mt = { __index = CDOTA_Bot_Script }
 
 local me = setmetatable(Unit(2, 0, 'npc_dota_hero_lion'), mt)
@@ -71,6 +72,15 @@ enemyList = {}; now = 21.5; GetUnitList(UNIT_LIST_ENEMY_HEROES)
 enemyList = { enemy }; now = 21.6
 check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 0, 'reappearing from fog is hidden again')
 check(#me:GetNearbyHeroes(1200, false) == 1, 'allies unaffected')
+
+-- blink inside vision
+for t = 30, 31, 0.03 do now = t; GetUnitList(UNIT_LIST_ENEMY_HEROES) end
+now = 31; check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 1, 'visible for a while')
+enemy.pos = { x = 1000, y = 0 }; now = 31.03
+check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 0, 'blink hides the hero for a reaction time')
+now = 31.3; check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 1, 'visible again after reaction time')
+enemy.pos = { x = 1100, y = 0 }; now = 31.33
+check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 1, 'normal movement does not hide')
 
 print(fails == 0 and 'ALL PASSED' or (fails .. ' FAILED'))
 os.exit(fails == 0 and 0 or 1)
