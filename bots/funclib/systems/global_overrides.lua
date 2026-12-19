@@ -795,6 +795,21 @@ function CDOTA_Bot_Script:GetMaxMana()
     return originalGetMaxMana(self)
 end
 
+-- OHA v2: remember where each bot is trying to walk, so the stuck watchdog (mode_team_roam_generic)
+-- can tell "standing still on purpose" apart from "trying to reach a far point and not moving".
+for _, sMove in ipairs({'Action_MoveToLocation', 'Action_MoveDirectly', 'Action_AttackMove'}) do
+	local original = CDOTA_Bot_Script[sMove]
+	if original ~= nil then
+		CDOTA_Bot_Script[sMove] = function(self, vLoc, ...)
+			if vLoc ~= nil and type(vLoc) == 'userdata' then
+				self._v2MoveTarget = vLoc
+				self._v2MoveTime = DotaTime()
+			end
+			return original(self, vLoc, ...)
+		end
+	end
+end
+
 -- OHA v2: human-like reaction times (wraps the overrides above, enemy units only)
 local okHumanizer, errHumanizer = pcall(require, GetScriptDirectory()..'/funclib/systems/humanizer')
 if not okHumanizer then print('[OHA v2] humanizer failed to load: '..tostring(errHumanizer)) end

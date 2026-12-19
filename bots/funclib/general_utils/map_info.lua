@@ -308,14 +308,22 @@ end
 
 
 local killTime = 0.0
+-- 7.42: Roshan's base respawn timer decreases by 1 minute per Roshan death (min 5 min),
+-- with the usual random extra time on top. We assume the worst case (base + 3 min).
+local nRoshanKills = 0
 function Fu.IsRoshanAlive()
 	if GetRoshanKillTime() > killTime
     then
         killTime = GetRoshanKillTime()
+        nRoshanKills = nRoshanKills + 1
     end
 
+	local nBase = math.max(5, 8 - math.max(0, nRoshanKills - 1))
+	local nRespawn = (nBase + 3) * 60
+	if Fu.IsModeTurbo() then nRespawn = nRespawn * (6 / 11) end
+
     if GetRoshanKillTime() == 0
-	or DotaTime() - killTime > (Fu.IsModeTurbo() and (6 * 60) or (11 * 60))
+	or DotaTime() - killTime > nRespawn
     then
         return true
     end

@@ -37,6 +37,7 @@ local PULL_BACK_HOLD = 3 -- seconds to keep pulling back after trigger
 
 -- Pickup / swap timers
 local PickedItem = nil
+local ObjectiveLootItem = nil -- v2: Tormentor horn / Roshan banner lying on the ground
 local minPickItemCost = 200
 local ignorePickupList, tryPickCount = {}, 0
 local ConsiderDroppedTime = -90
@@ -69,6 +70,143 @@ local function SetStickyTarget(t)
     targetUnit = t
     bot:SetTarget(t)
     targetLockUntil = DotaTime() + TARGET_LOCK_SEC
+end
+
+-- ==============================
+-- v2: movement watchdog
+-- Detects bots that keep trying to walk somewhere without getting anywhere (unreachable target after
+-- the 7.42 terrain changes, blocked by trees/cliffs, or flip-flopping between two modes) and walks
+-- them to a sensible place for a few seconds.
+-- ==============================
+local STUCK_WINDOW = 7          -- seconds of history inspected
+local STUCK_MIN_TRAVEL = 250    -- must have made this much net progress in the window
+local STUCK_RECOVER_TIME = 4
+
+local function GetStuckRecoveryLocation()
+    -- 1. group of allies (2+) that is not where we are
+    local bestLoc, bestCount = nil, 1
+    for i = 1, #GetTeamPlayers(GetTeam()) do
+        local ally = GetTeamMember(i)
+        if ally ~= nil and ally ~= bot and ally:IsAlive() and GetUnitToUnitDistance(bot, ally) > 800 then
+            local n = #Fu.GetAlliesNearLoc(ally:GetLocation(), 1500)
+            if n > bestCount and GetUnitToUnitDistance(bot, ally) < 7000 then
+                bestCount = n
+                bestLoc = ally:GetLocation()
+            end
+        end
+    end
+    if bestLoc ~= nil then return bestLoc end
+
+    -- 2. assigned lane front, slightly on our side of the wave
+    local lane = bot:GetAssignedLane()
+    if lane == nil or lane == LANE_NONE then lane = LANE_MID end
+    local laneFront = GetLaneFrontLocation(GetTeam(), lane, -500)
+    if GetUnitToLocationDistance(bot, laneFront) > 1200 then return laneFront end
+
+    -- 3. closest living allied tower
+    local best, bestDist = nil, math.huge
+    for _, t in pairs({TOWER_TOP_1, TOWER_MID_1, TOWER_BOT_1, TOWER_TOP_2, TOWER_MID_2, TOWER_BOT_2, TOWER_TOP_3, TOWER_MID_3, TOWER_BOT_3}) do
+        local tower = GetTower(GetTeam(), t)
+        if tower ~= nil and tower:IsAlive() then
+            local d = GetUnitToUnitDistance(bot, tower)
+            if d > 600 and d < bestDist then best, bestDist = tower:GetLocation(), d end
+        end
+    end
+    return best or Fu.GetTeamFountain()
+end
+
+local function CheckMovementStuck()
+    local now = DotaTime()
+    if now < 0 or not bot:IsAlive() then bot._v2Mv = nil; return 0 end
+
+    -- still recovering
+    if bot._v2StuckUntil ~= nil and now < bot._v2StuckUntil then
+        if #(bot:GetNearbyHeroes(1000, true, BOT_MODE_NONE) or {}) > 0 then
+            bot._v2StuckUntil = nil
+            return 0
+        end
+        return 0.9
+    end
+
+    local mv = bot._v2Mv
+    if mv == nil then
+        mv = { samples = {}, lastSample = -100, modes = {}, lastMode = bot:GetActiveMode() }
+        bot._v2Mv = mv
+    end
+
+    -- mode flip-flop tracking
+    local mode = bot:GetActiveMode()
+    if mode ~= mv.lastMode then
+        table.insert(mv.modes, now)
+        mv.lastMode = mode
+    end
+    while #mv.modes > 0 and now - mv.modes[1] > 10 do table.remove(mv.modes, 1) end
+
+    if now - mv.lastSample < 1 then return 0 end
+    mv.lastSample = now
+    local loc = bot:GetLocation()
+    if loc == nil then return 0 end
+    -- where does the bot currently want to go? (recorded by the Action_Move* wrappers)
+    local vWant = nil
+    if bot._v2MoveTarget ~= nil and bot._v2MoveTime ~= nil and now - bot._v2MoveTime < 1.5 then
+        vWant = bot._v2MoveTarget
+    end
+    table.insert(mv.samples, { t = now, loc = loc, want = vWant })
+    while #mv.samples > 0 and now - mv.samples[1].t > STUCK_WINDOW do table.remove(mv.samples, 1) end
+    if #mv.samples < STUCK_WINDOW - 1 then return 0 end
+
+    -- situations where standing still is legit
+    local action = bot:GetCurrentActionType()
+    if bot:IsChanneling() or bot:IsUsingAbility() or bot:IsCastingAbility()
+    or Fu.IsDisabled(bot) or bot:IsRooted()
+    or bot:DistanceFromFountain() < 1200
+    or action == BOT_ACTION_TYPE_ATTACK or action == BOT_ACTION_TYPE_USE_ABILITY
+    or #(bot:GetNearbyHeroes(1200, true, BOT_MODE_NONE) or {}) > 0
+    or mode == BOT_MODE_ROSHAN or mode == BOT_MODE_SECRET_SHOP or mode == BOT_MODE_ASSEMBLE
+    or mode == BOT_MODE_RUNE
+    or (BOT_MODE_OUTPOST and mode == BOT_MODE_OUTPOST)
+    or bot:HasModifier('modifier_teleporting')
+    then
+        return 0
+    end
+
+    local first = mv.samples[1].loc
+    local maxDisp = 0
+    for _, sample in ipairs(mv.samples) do
+        local d = Fu.GetDistance(first, sample.loc)
+        if d > maxDisp then maxDisp = d end
+    end
+
+    -- "wants to move": every sample in the window had a move order to a point that is still far
+    -- away (> 500) and roughly the same point (within 600 of the first one)
+    local bWantsToMove = true
+    local firstWant = mv.samples[1].want
+    for _, sample in ipairs(mv.samples) do
+        if sample.want == nil or firstWant == nil
+        or Fu.GetDistance(sample.loc, sample.want) < 500
+        or Fu.GetDistance(sample.want, firstWant) > 600
+        then
+            bWantsToMove = false
+            break
+        end
+    end
+    local bFlipFlop = #mv.modes >= 8
+
+    if (bWantsToMove and maxDisp < STUCK_MIN_TRAVEL) or (bFlipFlop and maxDisp < 400) then
+        bot._v2StuckUntil = now + STUCK_RECOVER_TIME
+        local target = GetStuckRecoveryLocation()
+        if bot._v2LastStuck ~= nil and now - bot._v2LastStuck < 30 then
+            -- stuck again right after a recovery: try a different direction
+            target = Fu.GetTeamFountain()
+        end
+        bot._v2StuckTarget = target + RandomVector(150)
+        bot._v2LastStuck = now
+        mv.samples = {}
+        mv.modes = {}
+        if IsDebug then log('[STUCK] %s action=%s mode=%s flip=%s disp=%.0f', botName, tostring(action), tostring(mode), tostring(bFlipFlop), maxDisp) end
+        return 0.9
+    end
+    return 0
 end
 
 local function CapForLanePush(desire)
@@ -110,6 +248,10 @@ function GetDesire()
     end
 
 	if ShouldSkipBotThink(GetBot()) then return 0 end
+
+    -- v2: movement watchdog (stuck / flip-flopping bots)
+    local nStuckDesire = CheckMovementStuck()
+    if nStuckDesire > 0 then return nStuckDesire end
 
     -- Suppress team_roam when our ancient is under threat — defend takes priority
     if Fu.GetEnemiesAroundAncient(bot, 3200) > 0 then return BOT_MODE_DESIRE_NONE end
@@ -183,7 +325,16 @@ function GetDesireHelper()
         IsSupport  = not IsHeroCore
     end
 
+    -- v2: objective loot persists between the 2s dropped-item scans until it is picked up / gone
+    if ObjectiveLootItem ~= nil and (ObjectiveLootItem.item == nil or ObjectiveLootItem.item:IsNull()
+        or GetUnitToLocationDistance(bot, ObjectiveLootItem.location) > 2000) then
+        ObjectiveLootItem = nil
+    end
     ItemOpsDesire()
+    if ObjectiveLootItem ~= nil
+    and #(bot:GetNearbyHeroes(1000, true, BOT_MODE_NONE) or {}) == 0 then
+        return RemapValClamped(GetUnitToLocationDistance(bot, ObjectiveLootItem.location), 1600, 0, BOT_MODE_DESIRE_HIGH, BOT_MODE_DESIRE_VERYHIGH)
+    end
 
     -- Help ally: disabled during laning phase (causes bots to
     -- chase enemies and miss last hits). Only active post-laning.
@@ -206,12 +357,16 @@ function GetDesireHelper()
     nearbyEnemies = Fu.GetEnemiesNearLoc(bot:GetLocation(), 2000)
 
     if not Fu.IsInLaningPhase() then
-        target, ShouldHelpAlly = ConsiderHelpAlly()
+        local nHelpDist
+        target, ShouldHelpAlly, nHelpDist = ConsiderHelpAlly()
         if ShouldHelpAlly then
             SetStickyTarget(target)
             targetUnit = target
+            -- v2: was a flat 0.4, which lost against farm (0.6) and push (0.525), so bots kept farming
+            -- next to their dying team mates. Close fights now beat farm/push, far ones still compete.
+            local helpDesire = RemapValClamped(nHelpDist or 3000, 1200, 4500, 0.72, 0.45)
             -- Scale by bot HP: suppress below 50%, zero below 30%
-            return RemapValClamped(nBotHP, 0.3, 0.7, BOT_MODE_DESIRE_NONE, 0.4)
+            return RemapValClamped(nBotHP, 0.3, 0.7, BOT_MODE_DESIRE_NONE, helpDesire)
         end
     end
 
@@ -510,38 +665,56 @@ end
 -- ==============================
 -- Desire Helpers
 -- ==============================
+-- v2: look at every ally in range (not just the closest one) and join the fight of the ally that is
+-- actually being hit. Returns enemyTarget, shouldHelp, distanceToAlly.
 function ConsiderHelpAlly()
     -- Don't help if we're too low — we'll just feed
-    if Fu.GetHP(bot) < 0.5 then return nil, false end
+    if Fu.GetHP(bot) < 0.45 then return nil, false end
     if bot:WasRecentlyDamagedByAnyHero(2.0) and Fu.GetHP(bot) < 0.6 then return nil, false end
 
-    local nRadius = 3500
+    local tp = Customize.TeamPlay or {}
+    local nJoin = tp.TeamFight_Join or 1
+    if nJoin <= 0 then return nil, false end
+
+    local nRadius = 3500 + 1000 * math.max(0, nJoin - 1)
+    if Fu.IsCore(bot) and Fu.IsInLaningPhase() then nRadius = 1600 end
     local nModeDesire = bot:GetActiveModeDesire()
-    local nClosestAlly = Fu.GetClosestAlly(bot, nRadius)
+    if Fu.IsGoingOnSomeone(bot) or (Fu.IsRetreating(bot) and nModeDesire > 0.7) then
+        return nil, false
+    end
 
-    if  nClosestAlly ~= nil
-    and Fu.GetHP(bot) >= Fu.GetHP(nClosestAlly)
-    and (not Fu.IsCore(bot) or (Fu.IsCore(bot) and (not Fu.IsInLaningPhase() or Fu.IsInRange(bot, nClosestAlly, 1600))))
-    and not Fu.IsGoingOnSomeone(bot)
-    and not (Fu.IsRetreating(bot) and nModeDesire > 0.8) then
-        local nInRangeAlly = Fu.GetAlliesNearLoc(nClosestAlly:GetLocation(), 1200)
-        local nInRangeEnemy = Fu.GetEnemiesNearLoc(nClosestAlly:GetLocation(), 1600)
-
-        -- Risk check: don't walk into a fight we'd lose
-        if #nInRangeEnemy > #nInRangeAlly + 1 then return nil, false end
-
-        for _, enemyHero in pairs(nInRangeEnemy) do
-            if Fu.IsValidHero(enemyHero)
-            and GetUnitToUnitDistance(enemyHero, nClosestAlly) <= 1600
-            and (#nInRangeAlly + 1 >= #nInRangeEnemy) then
-                if (enemyHero:GetAttackTarget() == nClosestAlly or Fu.IsChasingTarget(enemyHero, nClosestAlly))
-                or nClosestAlly:WasRecentlyDamagedByHero(enemyHero, 2.5) then
-                    return enemyHero, true
+    local bestEnemy, bestAllyDist = nil, math.huge
+    for i = 1, #GetTeamPlayers(GetTeam()) do
+        local ally = GetTeamMember(i)
+        if ally ~= nil and ally ~= bot and Fu.IsValidHero(ally) and ally:IsAlive()
+        and GetUnitToUnitDistance(bot, ally) <= nRadius
+        then
+            local nInRangeAlly = Fu.GetAlliesNearLoc(ally:GetLocation(), 1200)
+            local nInRangeEnemy = Fu.GetEnemiesNearLoc(ally:GetLocation(), 1600)
+            -- Risk check: with us joining, the fight must not be hopeless
+            if #nInRangeEnemy > 0 and #nInRangeEnemy <= #nInRangeAlly + 2 then
+                for _, enemyHero in pairs(nInRangeEnemy) do
+                    if Fu.IsValidHero(enemyHero)
+                    and GetUnitToUnitDistance(enemyHero, ally) <= 1600
+                    and (enemyHero:GetAttackTarget() == ally
+                        or Fu.IsChasingTarget(enemyHero, ally)
+                        or ally:WasRecentlyDamagedByHero(enemyHero, 2.5)
+                        or (Fu.IsGoingOnSomeone(ally) and Fu.GetProperTarget(ally) == enemyHero))
+                    then
+                        local d = GetUnitToUnitDistance(bot, ally)
+                        if d < bestAllyDist then
+                            bestAllyDist = d
+                            bestEnemy = enemyHero
+                        end
+                    end
                 end
             end
         end
     end
 
+    if bestEnemy ~= nil then
+        return bestEnemy, true, bestAllyDist
+    end
     return nil, false
 end
 
@@ -554,6 +727,7 @@ function OnEnd()
     towerTime = 0
     towerCreepMode = false
     PickedItem = nil
+    ObjectiveLootItem = nil
     ShouldFollowAlly = false
     followAllyTarget = nil
 end
@@ -582,6 +756,12 @@ function Think()
 
     if Fu.CanNotUseAction(bot) then return end
 
+    -- v2: stuck recovery walk
+    if bot._v2StuckUntil ~= nil and DotaTime() < bot._v2StuckUntil and bot._v2StuckTarget ~= nil then
+        bot:Action_MoveToLocation(bot._v2StuckTarget)
+        return
+    end
+
     -- Pull back from enemy tower during laning (flag set by GetDesire)
     if ShouldPullBackFromTower and pullBackLocation ~= nil then
         bot:Action_MoveToLocation(pullBackLocation + RandomVector(50))
@@ -607,6 +787,17 @@ function Think()
             bot:Action_MoveToLocation(ld.hero:GetLocation())
             return
         end
+    end
+
+    -- v2: pick up objective loot (Greater Horn of Battle / Roshan's Banner)
+    if ObjectiveLootItem ~= nil and ObjectiveLootItem.item ~= nil and not ObjectiveLootItem.item:IsNull() then
+        local dist = GetUnitToLocationDistance(bot, ObjectiveLootItem.location)
+        if dist > 100 then
+            bot:Action_MoveToLocation(ObjectiveLootItem.location)
+        else
+            bot:Action_PickUpItem(ObjectiveLootItem.item)
+        end
+        return
     end
 
     ItemOpsThink()
@@ -1903,7 +2094,7 @@ function ItemOpsDesire()
                             end
                         end
                         if closest and dist < 1600 then
-                            PickedItem = droppedItem
+                            ObjectiveLootItem = droppedItem
                             return RemapValClamped(dist, 1600, 0, BOT_ACTION_DESIRE_MODERATE, BOT_ACTION_DESIRE_VERYHIGH)
                         end
                     end

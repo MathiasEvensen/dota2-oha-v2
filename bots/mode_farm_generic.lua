@@ -5,7 +5,7 @@ end
 local Utils = require( GetScriptDirectory()..'/funclib/systems/utils' )
 local Version = require(GetScriptDirectory()..'/funclib/systems/version')
 local Localization = require( GetScriptDirectory()..'/funclib/systems/localization' )
-local Customize = require( GetScriptDirectory()..'/customize/general' )
+local Customize = require( GetScriptDirectory()..'/funclib/systems/custom_loader' )
 
 local bot = GetBot();
 local X = {}
@@ -171,6 +171,13 @@ function GetDesire()
 		res = res * 0.65
 	end
 
+	-- v2: after the group-up minute farming should not outbid objectives (push max is 0.525)
+	local nGroupMin = ((Customize.TeamPlay or {}).Group_Up_Minute or 22) * (Fu.IsModeTurbo() and 0.6 or 1)
+	if res > 0 and DotaTime() > nGroupMin * 60 then
+		local nLate = RemapValClamped(DotaTime(), nGroupMin * 60, (nGroupMin + 15) * 60, 0.9, 0.7)
+		res = res * nLate
+	end
+
 	-- Farm commitment: once farming, maintain desire floor for 3 seconds
 	-- Prevents oscillation when walking between lane front (enemies visible) and jungle
 	if res > 0.15 then
@@ -316,9 +323,15 @@ function GetDesireHelper()
 		end
 	end
 
+	-- v2: every hero (cores included) leaves the camp for a team fight close by. Cores used to ignore
+	-- fights until level 18, which is why bots were "farming endlessly" while the team fought next door.
+	local tTeamPlay = Customize.TeamPlay or {}
+	local nJoin = tTeamPlay.TeamFight_Join or 1
 	local vTeamFightLocation = Fu.GetTeamFightLocation(bot)
-	if vTeamFightLocation ~= nil and GetUnitToLocationDistance(bot, vTeamFightLocation) < 2500 then
-		if bot:GetLevel() >= 18 or not Fu.IsCore(bot) then
+	if vTeamFightLocation ~= nil and nJoin > 0 then
+		local nJoinDist = (Fu.IsCore(bot) and 3200 or 4000) + 800 * math.max(0, nJoin - 1)
+		if beVeryHighFarmer and bot:GetLevel() < 10 then nJoinDist = 2000 end
+		if GetUnitToLocationDistance(bot, vTeamFightLocation) < nJoinDist then
 			bot._farmExitReason = 'teamfight_nearby'; return BOT_MODE_DESIRE_NONE
 		end
 	end
@@ -493,6 +506,21 @@ function GetDesireHelper()
 	-- If 4+ allies are pushing, everyone should join (including pos 1)
 	if nAlliesPushing >= 4 then
 		bot._farmExitReason = '4_allies_pushing'; return BOT_MODE_DESIRE_VERYLOW
+	end
+	-- v2: mid/late game, 3 allies pushing (or doing Roshan/Tormentor) is enough to group up
+	local nGroupMinute = (tTeamPlay.Group_Up_Minute or 22) * (Fu.IsModeTurbo() and 0.6 or 1)
+	if DotaTime() > nGroupMinute * 60 and bot:GetLevel() >= 12 then
+		local nAlliesObjective = nAlliesPushing
+		for i = 1, #GetTeamPlayers(GetTeam()) do
+			local member = GetTeamMember(i)
+			if member ~= nil and member ~= bot and member:IsAlive()
+			and (member:GetActiveMode() == BOT_MODE_ROSHAN or Fu.IsDoingTormentor(member)) then
+				nAlliesObjective = nAlliesObjective + 1
+			end
+		end
+		if nAlliesObjective >= 3 then
+			bot._farmExitReason = 'group_objective'; return BOT_MODE_DESIRE_VERYLOW
+		end
 	end
 
 
