@@ -304,11 +304,13 @@ function X.GetDesire(bot__)
                     end
                 end
 
-                -- v2 deward: any visible (true-sighted by sentry / dust / gem / tower) enemy ward is fair game.
+                -- v2 deward: an enemy ward revealed by true sight (our sentry, gem, tower) or dust is fair game.
                 -- Supports go for it more eagerly; cores only when it is close.
                 if (string.find(unitName, 'observer_wards')
                 or string.find(unitName, 'sentry_wards'))
-                and (X.IsThereSentry(unit:GetLocation()) or unit:CanBeSeen())
+                and (X.IsThereSentry(unit:GetLocation())
+                    or unit:HasModifier('modifier_truesight')
+                    or unit:HasModifier('modifier_item_dustofappearance'))
                 then
                     if (not X.IsBeingAttackedByHero(bot) or #tEnemyHeroes <= 1)
                     and #tEnemyHeroes <= #tAllyHeroes + 1

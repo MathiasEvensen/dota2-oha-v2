@@ -77,36 +77,33 @@ end
 -----------------------------------------------------------------------------------------------
 -- Cast / channel reaction
 -----------------------------------------------------------------------------------------------
--- per enemy unit, per method: { start = t, last = t, delay = d }
+-- per enemy hero key, per method: { start = t, lastTrue = t, delay = d }
+-- Illusions / Meepo clones / Tempest Double share the key of their owner, so the state must not be
+-- reset by a "false" sample from another unit with the same key. A cast is therefore treated as one
+-- continuous event as long as "true" samples keep coming in less than CAST_POLL_GAP apart.
 local tCastState = {}
-local CAST_POLL_GAP = 0.35 -- if nobody polled for this long, a new "true" is treated as a new cast
+local CAST_POLL_GAP = 0.35
 
 local function StateFor(unitKey, key)
 	local t = tCastState[key]
 	if t == nil then t = {}; tCastState[key] = t end
 	local s = t[unitKey]
-	if s == nil then s = { active = false, start = 0, last = -100, delay = 0.3 }; t[unitKey] = s end
+	if s == nil then s = { start = 0, lastTrue = -100, delay = 0.3 }; t[unitKey] = s end
 	return s
 end
 
--- returns true once `real` has been continuously true for the reaction delay
-local function Gate(unit, key, real)
+-- `real` is known to be true here; returns true once it has been true for the reaction delay
+local function Gate(unit, key)
 	local unitKey = HeroKey(unit)
-	if unitKey == nil then return real end -- only enemy heroes are humanized
+	if unitKey == nil then return true end -- only enemy heroes are humanized
 	local s = StateFor(unitKey, key)
 	local now = Now()
-	if real then
-		if not s.active or (now - s.last) > CAST_POLL_GAP then
-			s.active = true
-			s.start = now
-			s.delay = H.RollReaction()
-		end
-		s.last = now
-		return (now - s.start) >= s.delay
+	if (now - s.lastTrue) > CAST_POLL_GAP then
+		s.start = now
+		s.delay = H.RollReaction()
 	end
-	s.active = false
-	s.last = now
-	return false
+	s.lastTrue = now
+	return (now - s.start) >= s.delay
 end
 
 local function WrapBool(methodName)
@@ -114,11 +111,10 @@ local function WrapBool(methodName)
 	if original == nil then return end
 	CDOTA_Bot_Script[methodName] = function(self, ...)
 		local real = original(self, ...)
-		if not Cfg.Enable or not real or not IsEnemy(self) then
-			if real == false and IsEnemy(self) then Gate(self, methodName, false) end
+		if not real or not Cfg.Enable or not IsEnemy(self) then
 			return real
 		end
-		return Gate(self, methodName, true)
+		return Gate(self, methodName)
 	end
 end
 
@@ -130,12 +126,8 @@ local o_GetCurrentActiveAbility = CDOTA_Bot_Script.GetCurrentActiveAbility
 if o_GetCurrentActiveAbility ~= nil then
 	CDOTA_Bot_Script.GetCurrentActiveAbility = function(self, ...)
 		local ability = o_GetCurrentActiveAbility(self, ...)
-		if not Cfg.Enable or not IsEnemy(self) then return ability end
-		if ability == nil then
-			Gate(self, 'GetCurrentActiveAbility', false)
-			return nil
-		end
-		if Gate(self, 'GetCurrentActiveAbility', true) then return ability end
+		if ability == nil or not Cfg.Enable or not IsEnemy(self) then return ability end
+		if Gate(self, 'GetCurrentActiveAbility') then return ability end
 		return nil
 	end
 end
@@ -157,26 +149,39 @@ local function Scan()
 	nLastScan = now
 	local list = o_GetUnitList(UNIT_LIST_ENEMY_HEROES)
 	if list == nil then return end
+
+	-- group by key: illusions, Meepo clones and Tempest Doubles share their owner's key
+	local groups = {}
 	for _, unit in pairs(list) do
 		local key = HeroKey(unit)
 		if key ~= nil then
-			local s = tSeen[key]
-			local okLoc, loc = pcall(unit.GetLocation, unit)
-			if not okLoc then loc = nil end
-			if s == nil or (now - s.last) > VISIBILITY_GAP then
-				tSeen[key] = { first = now, last = now, delay = H.RollReaction(), loc = loc }
-			else
-				-- blink / teleport inside our vision: a sudden jump also needs a reaction time
-				if loc ~= nil and s.loc ~= nil and (now - s.last) < 0.5 then
-					local dx, dy = loc.x - s.loc.x, loc.y - s.loc.y
-					if dx * dx + dy * dy > BLINK_JUMP * BLINK_JUMP then
-						s.first = now
-						s.delay = H.RollReaction()
-					end
-				end
-				s.last = now
-				s.loc = loc
+			local g = groups[key]
+			if g == nil then g = { n = 0 }; groups[key] = g end
+			g.n = g.n + 1
+			if g.n == 1 then
+				local okLoc, loc = pcall(unit.GetLocation, unit)
+				g.loc = okLoc and loc or nil
 			end
+		end
+	end
+
+	for key, g in pairs(groups) do
+		local s = tSeen[key]
+		if s == nil or (now - s.last) > VISIBILITY_GAP then
+			tSeen[key] = { first = now, last = now, delay = H.RollReaction(), loc = g.loc, n = g.n }
+		else
+			-- blink / teleport inside our vision also needs a reaction time. Only meaningful when exactly
+			-- one unit carries this key (otherwise the "jump" is just a different illusion / clone).
+			if g.n == 1 and s.n == 1 and g.loc ~= nil and s.loc ~= nil and (now - s.last) < 0.5 then
+				local dx, dy = g.loc.x - s.loc.x, g.loc.y - s.loc.y
+				if dx * dx + dy * dy > BLINK_JUMP * BLINK_JUMP then
+					s.first = now
+					s.delay = H.RollReaction()
+				end
+			end
+			s.last = now
+			s.loc = g.loc
+			s.n = g.n
 		end
 	end
 end

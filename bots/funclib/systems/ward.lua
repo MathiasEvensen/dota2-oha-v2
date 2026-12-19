@@ -721,13 +721,15 @@ function X.GetProactiveSentrySpots(bot)
 		for _, spot in pairs(list) do
 			local loc = spot.location
 			local key = DewardKey(loc)
+			-- a sentry of ours already covers it: count it as checked (5 min cool-down starts now)
+			if X.IsOtherWardClose(loc, 'npc_dota_sentry_wards', 1000, true, false) then
+				tDewardChecked[key] = DotaTime()
+			end
 			if (tDewardChecked[key] == nil or DotaTime() - tDewardChecked[key] > 300)
 			and GetUnitToLocationDistance(bot, loc) < 3000
-			and IsLocationPassable(loc)
 			-- only spots that watch our half of the map (closer to our ancient than theirs)
 			and (ourAncient == nil or enemyAncient == nil
 				or GetUnitToLocationDistance(ourAncient, loc) <= GetUnitToLocationDistance(enemyAncient, loc) + 1500)
-			and not X.IsOtherWardClose(loc, 'npc_dota_sentry_wards', 1000, true, false)
 			and not Fu.Site.IsLocationHaveTrueSight(loc)
 			then
 				table.insert(out, { location = loc, plant_time_obs = 0, plant_time_sentry = 0, deward_key = key })

@@ -163,7 +163,8 @@ local function CheckMovementStuck()
     or action == BOT_ACTION_TYPE_ATTACK or action == BOT_ACTION_TYPE_USE_ABILITY
     or #(bot:GetNearbyHeroes(1200, true, BOT_MODE_NONE) or {}) > 0
     or mode == BOT_MODE_ROSHAN or mode == BOT_MODE_SECRET_SHOP or mode == BOT_MODE_ASSEMBLE
-    or mode == BOT_MODE_RUNE
+    or mode == BOT_MODE_RUNE or mode == BOT_MODE_WARD -- ward mode has its own unreachable-spot handling
+    or Fu.IsDoingTormentor(bot) -- tormentor mode reports SIDE_SHOP / WATCHER since 7.41
     or (BOT_MODE_OUTPOST and mode == BOT_MODE_OUTPOST)
     or bot:HasModifier('modifier_teleporting')
     then
@@ -692,7 +693,7 @@ function ConsiderHelpAlly()
             local nInRangeAlly = Fu.GetAlliesNearLoc(ally:GetLocation(), 1200)
             local nInRangeEnemy = Fu.GetEnemiesNearLoc(ally:GetLocation(), 1600)
             -- Risk check: with us joining, the fight must not be hopeless
-            if #nInRangeEnemy > 0 and #nInRangeEnemy <= #nInRangeAlly + 2 then
+            if #nInRangeEnemy > 0 and #nInRangeEnemy <= #nInRangeAlly + 1 then
                 for _, enemyHero in pairs(nInRangeEnemy) do
                     if Fu.IsValidHero(enemyHero)
                     and GetUnitToUnitDistance(enemyHero, ally) <= 1600

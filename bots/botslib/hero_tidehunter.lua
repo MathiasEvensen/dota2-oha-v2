@@ -66,7 +66,7 @@ sRoleItemsBuyList['pos_1'] = {
 	"item_harpoon",--
 	"item_aghanims_shard",
 	"item_assault",--
-	"item_great_scepter",--
+	"item_refresher",-- v2: was item_great_scepter (no such item)
 	"item_ultimate_scepter",
 	"item_overwhelming_blink",--
 	"item_ultimate_scepter_2",

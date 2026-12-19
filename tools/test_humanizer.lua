@@ -46,6 +46,8 @@ local function check(cond, msg) if not cond then fails = fails + 1; print('FAIL:
 -- cast gating
 now = 10
 check(enemy:IsCastingAbility() == false, 'not casting -> false')
+-- illusions share the owner's key and must not reset anything
+local illu = setmetatable(Unit(3, 5, 'npc_dota_hero_lina'), mt)
 enemy.casting = true
 check(enemy:IsCastingAbility() == false, 'cast just started -> hidden')
 now = 10.1; check(enemy:IsCastingAbility() == false, '0.1s into cast -> hidden')
@@ -53,7 +55,10 @@ check(enemy:GetCurrentActiveAbility() == nil, 'active ability hidden early')
 now = 10.26; check(enemy:IsCastingAbility() == true, '0.26s into cast -> visible')
 now = 10.4; check(enemy:GetCurrentActiveAbility() ~= nil, 'active ability visible later')
 enemy.casting = false; now = 10.5; check(enemy:IsCastingAbility() == false, 'cast ended')
-enemy.casting = true; now = 10.55; check(enemy:IsCastingAbility() == false, 'new cast resets the timer')
+enemy.casting = true; now = 10.9; check(enemy:IsCastingAbility() == false, 'new cast resets the timer')
+now = 10.95; check(illu:IsCastingAbility() == false, 'illusion not casting')
+now = 11.0; check(enemy:IsCastingAbility() == false, 'still hidden, illusion poll did not reset')
+now = 11.2; check(enemy:IsCastingAbility() == true, 'visible after delay despite illusion polls')
 -- allies are never delayed
 ally.casting = true; check(ally:IsCastingAbility() == true, 'ally casting is instant')
 
@@ -81,6 +86,12 @@ check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 0, 'blink hides the hero for a rea
 now = 31.3; check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 1, 'visible again after reaction time')
 enemy.pos = { x = 1100, y = 0 }; now = 31.33
 check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 1, 'normal movement does not hide')
+
+-- illusion far away from the real hero must not make the hero permanently "fresh"
+illu.pos = { x = 5000, y = 0 }
+enemyList = { enemy, illu }
+for t = 40, 41, 0.03 do now = t; GetUnitList(UNIT_LIST_ENEMY_HEROES) end
+now = 41.0; check(#GetUnitList(UNIT_LIST_ENEMY_HEROES) == 2, 'hero + far illusion stay visible')
 
 print(fails == 0 and 'ALL PASSED' or (fails .. ' FAILED'))
 os.exit(fails == 0 and 0 or 1)

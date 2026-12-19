@@ -33,7 +33,9 @@ end
 local function FilterBlocked(spots)
 	local out = {}
 	for _, spot in pairs(spots or {}) do
-		if not IsSpotBlocked(spot) and IsLocationPassable(spot.location) then
+		-- (no IsLocationPassable check: many ward spots are on cliffs/next to trees and are planted from
+		--  up to 500 range; unreachable ones are caught by TrackProgress instead)
+		if not IsSpotBlocked(spot) then
 			table.insert(out, spot)
 		end
 	end
@@ -44,10 +46,13 @@ local function TrackProgress(spot)
 	local key = SpotKey(spot.location)
 	local dist = GetUnitToLocationDistance(bot, spot.location)
 	local now = DotaTime()
-	if tProgress.key ~= key then
+	-- new spot, or the mode was inactive for a while (progress tracking must restart then)
+	if tProgress.key ~= key or now - (tProgress.lastCall or -100) > 1.5 then
 		tProgress.key = key; tProgress.start = now; tProgress.bestDist = dist; tProgress.lastImprove = now
+		tProgress.lastCall = now
 		return true
 	end
+	tProgress.lastCall = now
 	if dist < tProgress.bestDist - 150 then
 		tProgress.bestDist = dist; tProgress.lastImprove = now
 	end
@@ -178,7 +183,6 @@ function Think()
 				end
 
 				hTargetSpot.plant_time_obs = DotaTime()
-				fLastWardPlantTime = DotaTime()
 				return
 			else
 				if not TrackProgress(hTargetSpot) then hTargetSpot = nil; return end
@@ -206,8 +210,6 @@ function Think()
 				end
 
 				hTargetSpot.plant_time_sentry = DotaTime()
-				fLastWardPlantTime = DotaTime()
-				if W.MarkDewardChecked then W.MarkDewardChecked(hTargetSpot) end
 				return
 			else
 				if not TrackProgress(hTargetSpot) then hTargetSpot = nil; return end
