@@ -24,7 +24,12 @@ Whatever was in `vscripts/bots` before (for example the copy or link made by `qu
 | uninstall + restore old | `install/uninstall-oha-v2.sh` | double-click `install\uninstall-oha-v2.bat` |
 | status | `install/oha-v2.sh status` | `powershell -ExecutionPolicy Bypass -File install\oha-v2.ps1 status` |
 
-* You don't need admin or root rights. Linux and macOS use a symlink. Windows uses a directory junction.
+* You don't need admin or root rights, and you shouldn't use `sudo`. Linux and macOS use a symlink. Windows uses a directory junction.
+* **Copy mode:** `install --copy` (Windows: `oha-v2.ps1 install -Copy`) copies the files instead of linking them.
+  Use it if Steam runs as a Flatpak or Snap (they can't see files outside their sandbox) or if the repo is on a network drive.
+  After editing the repo, run `oha-v2.sh sync` (or `oha-v2.ps1 sync`).
+* If something else replaced v2 after you installed it (for example the workshop quick-install script), install and uninstall
+  stop without changing anything and tell you where your backup is.
 * The installer finds Steam on its own, including extra library folders and Flatpak or Snap Steam. To set the path yourself, pass
   `--dota "<…>/steamapps/common/dota 2 beta"` (or `-Dota` on Windows), or set the `DOTA_PATH` environment variable.
 * Every file and folder name is lowercase, and every `require` path matches. That means v2 runs on case-sensitive Linux without
@@ -127,6 +132,8 @@ Bot trash talk still works because it runs locally. The AI chat replies are gone
 * The **Lua under `bots/` is the source of truth** in v2. `typescript/` is kept only for reference. Don't run
   `npm run build`, because it would overwrite v2's Lua changes.
 * `tools/check_lua.sh`: LuaJIT syntax check of every bot file.
+* `tools/test_installer.sh` / `tools/test_installer.ps1`: installer tests against fake Steam folders. The shell tests run under
+  bash 5 and macOS's bash 3.2; the PowerShell tests run under pwsh 7, using symlinks because junctions only exist on Windows.
 * `tools/test_humanizer.lua`: offline unit test of the reaction-time module with a mocked bot API
   (`luajit tools/test_humanizer.lua`).
 * `tools/lowercase_paths.py`: the migration that lowercased all paths (safe to run again).
