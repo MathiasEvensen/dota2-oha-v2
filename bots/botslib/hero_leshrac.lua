@@ -944,6 +944,8 @@ function X.ConsiderPulseNova()
 end
 
 function X.ConsiderNihilism()
+    -- 7.42 rework: no-target, 550 radius. Disarms nearby enemies for 4s while repeatedly applying a
+    -- basic dispel to them and to Leshrac. No longer makes Leshrac ethereal.
     if not Nihilism:IsTrained()
     or not Nihilism:IsFullyCastable()
     then
@@ -951,23 +953,45 @@ function X.ConsiderNihilism()
     end
 
     local nRadius = Nihilism:GetSpecialValueInt('radius')
+    if nRadius == nil or nRadius <= 0 then nRadius = 550 end
 
-    if Fu.IsWithoutTarget(bot)
-    and Fu.GetAttackProjectileDamageByRange(bot, 1200) >= bot:GetHealth()
-	then
-		return BOT_ACTION_DESIRE_HIGH
-	end
+    local nInRangeEnemy = Fu.GetEnemiesNearLoc(bot:GetLocation(), nRadius - 50)
+    local nAttackers = 0
+    for _, enemy in pairs(nInRangeEnemy) do
+        if Fu.IsValidHero(enemy)
+        and not enemy:IsDisarmed()
+        and not enemy:IsMagicImmune()
+        and (enemy:GetAttackTarget() == bot or Fu.IsCore(enemy) or enemy:GetAttackDamage() > 120)
+        then
+            nAttackers = nAttackers + 1
+        end
+    end
 
-	if bRetreating
-	then
-		local nInRangeEnemy = Fu.GetEnemiesNearLoc(bot:GetLocation(), nRadius)
+    -- Being hit by right-clickers while running away
+    if bRetreating and nAttackers >= 1 and bot:WasRecentlyDamagedByAnyHero(2) then
+        return BOT_ACTION_DESIRE_HIGH
+    end
 
-		if bot:WasRecentlyDamagedByAnyHero(2)
-        and nInRangeEnemy ~= nil and #nInRangeEnemy >= 1
-		then
-			return BOT_ACTION_DESIRE_HIGH
-		end
-	end
+    -- Team fight: disarm the carries around us
+    if Fu.IsInTeamFight(bot, 1200) and nAttackers >= 2 then
+        return BOT_ACTION_DESIRE_HIGH
+    end
+
+    -- Dispel a slow/root on ourselves when enemies are close
+    if (bot:IsRooted() or Fu.IsDisabled(bot) == false and bot:GetCurrentMovementSpeed() < 220)
+    and #nInRangeEnemy >= 1
+    then
+        return BOT_ACTION_DESIRE_HIGH
+    end
+
+    if Fu.IsGoingOnSomeone(bot)
+    and Fu.IsValidHero(botTarget)
+    and Fu.IsInRange(bot, botTarget, nRadius - 100)
+    and not botTarget:IsDisarmed()
+    and botTarget:GetAttackTarget() ~= nil
+    then
+        return BOT_ACTION_DESIRE_HIGH
+    end
 
     return BOT_ACTION_DESIRE_NONE
 end

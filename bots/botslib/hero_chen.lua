@@ -523,33 +523,18 @@ function X.ConsiderSummonConvert()
 end
 
 function X.ConsiderZealot()
-    if not Zealot:IsFullyCastable()
+    -- 7.42 rework: the active (no target, no mana) resurrects Chen's anointed Zealot creep.
+    -- It is only castable while the Zealot is dead, so just use it when it is safe to do so.
+    if Zealot == nil or not Zealot:IsTrained() or not Zealot:IsFullyCastable() or Zealot:IsPassive()
     then
         return BOT_ACTION_DESIRE_NONE
     end
 
-    if Fu.IsInTeamFight(bot, 1200)
-    then
-        local totDist = 0
-
-        for _, creep in pairs(nChenCreeps)
-        do
-            if Fu.IsValid(creep)
-            then
-                totDist = totDist + GetUnitToUnitDistance(bot, creep)
-            end
-        end
-
-        if nChenCreeps ~= nil and #nChenCreeps > 0
-        then
-            if (totDist / #nChenCreeps) > 1200
-            then
-                return BOT_ACTION_DESIRE_HIGH
-            end
-        end
+    if Fu.IsRetreating(bot) and bot:WasRecentlyDamagedByAnyHero(2.0) then
+        return BOT_ACTION_DESIRE_NONE
     end
 
-    return BOT_ACTION_DESIRE_NONE
+    return BOT_ACTION_DESIRE_HIGH
 end
 
 function X.ConsiderHandOfGod()
