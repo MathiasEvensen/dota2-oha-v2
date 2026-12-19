@@ -269,10 +269,26 @@ function IsLanMode()
     return _isLanModeCached
 end
 
+-- OHA v2: no distance information about enemies standing in the fog of war. The engine happily
+-- returns the real distance for a cached handle of an enemy that is no longer visible, which let
+-- bots "track" heroes through the fog. Treat them as far away instead.
+local FOG_DISTANCE = 100000
+local function IsUnseenEnemy(unit)
+	if unit == nil then return false end
+	local okSeen, seen = pcall(unit.CanBeSeen, unit)
+	if not okSeen or seen ~= false then return false end
+	local okTeam, team = pcall(unit.GetTeam, unit)
+	return okTeam and team ~= nil and team ~= GetTeam()
+end
+_G.OHA_IsUnseenEnemy = IsUnseenEnemy
+
 local original_GetUnitToUnitDistance = GetUnitToUnitDistance
 function GetUnitToUnitDistance(unit1, unit2)
 	if not unit1 then
 		return 1000
+	end
+	if IsUnseenEnemy(unit1) or IsUnseenEnemy(unit2) then
+		return FOG_DISTANCE
 	end
 	if unit2 == nil or (pcall(function() return unit2:GetLocation() end) == false) then
 		return 1000
@@ -292,6 +308,9 @@ function GetUnitToLocationDistance(unit, location)
 		log("[OVERRIDE] GetUnitToLocationDistance bad location (type=%s) for %s\n%s",
 			type(location), tostring(unit and unit.GetUnitName and unit:GetUnitName()), safe_traceback(2))
 		return 1000
+	end
+	if IsUnseenEnemy(unit) then
+		return FOG_DISTANCE
 	end
 	return original_GetUnitToLocationDistance_global(unit, location)
 end
@@ -356,6 +375,17 @@ function CDOTA_Bot_Script:GetLocation()
 	end
     return originalGetLocation(self)
 end
+-- OHA v2: same fog rule for extrapolated positions / velocity of hidden enemies
+local originalGetExtrapolatedLocation = CDOTA_Bot_Script.GetExtrapolatedLocation
+if originalGetExtrapolatedLocation then
+	function CDOTA_Bot_Script:GetExtrapolatedLocation(fDelay)
+		if self == nil or (not self:IsBuilding() and not self:CanBeSeen()) then
+			return nil
+		end
+		return originalGetExtrapolatedLocation(self, fDelay)
+	end
+end
+
 local originalGetMagicResist = CDOTA_Bot_Script.GetMagicResist
 function CDOTA_Bot_Script:GetMagicResist()
     if self == nil or not self:CanBeSeen() then
@@ -764,6 +794,10 @@ function CDOTA_Bot_Script:GetMaxMana()
     end
     return originalGetMaxMana(self)
 end
+
+-- OHA v2: human-like reaction times (wraps the overrides above, enemy units only)
+local okHumanizer, errHumanizer = pcall(require, GetScriptDirectory()..'/funclib/systems/humanizer')
+if not okHumanizer then print('[OHA v2] humanizer failed to load: '..tostring(errHumanizer)) end
 
 local X = {
 	orig_GetTeamPlayers = orig_GetTeamPlayers,

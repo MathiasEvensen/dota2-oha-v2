@@ -138,6 +138,26 @@ Customize.Fretbots = {
 -- This won't be very effective for FPS improvement because Valve has a lot of compute on their side that your PC have to handle for Local Hosting.
 Customize.ThinkLess = 1;
 
+-- [OHA v2] Human-like reaction times.
+-- Bots no longer react on the very same frame an enemy starts casting / channeling, or the frame an
+-- enemy hero steps out of the fog. They need `ReactionTime` seconds (+ a little random jitter) first.
+-- That keeps channel interrupts possible, but stops "silence before the cast animation even started".
+-- ReactionTime = nil uses the lobby bot difficulty: Passive/Easy 0.40s, Medium 0.32s, Hard 0.26s, Unfair 0.21s.
+Customize.Humanize = {
+    Enable = true,
+    ReactionTime = nil,     -- e.g. 0.25 to force a fixed base reaction time (seconds)
+    Jitter = { -0.05, 0.08 },  -- random spread added to every reaction (seconds)
+    FogReaction = true,     -- also delay reactions to enemy heroes that just became visible
+}
+
+-- [OHA v2] Team play tuning. 1 = OHA v2 default.
+-- Higher TeamFight_Join makes bots abandon farm/lane sooner to help nearby fights (0 disables the v2 logic).
+Customize.TeamPlay = {
+    TeamFight_Join = 1,
+    -- After this game minute cores stop solo-farming far away from the team when objectives are up.
+    Group_Up_Minute = 22,
+}
+
 return Customize
 
 
