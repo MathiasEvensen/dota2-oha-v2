@@ -18,7 +18,7 @@
         "postprocess": "node ./typescript/post-process/post-process-lua.js && node ./typescript/post-process/check-lua-index.js",
         "build:lua": "npm run tstl && npm run postprocess",
         "build:node": "tsc -p tsconfig-node.json",
-        "build": "npm run build:lua",
+        "build": "echo \"OHA v2: bots/*.lua is the source of truth - building from typescript/ would overwrite v2 changes\" && exit 1",
         "dev": "npm run tstl -- --watch",
         "prettier": "prettier ./bots ./typescript --write",
         "update-version": "node ./typescript/post-process/update-version.js",

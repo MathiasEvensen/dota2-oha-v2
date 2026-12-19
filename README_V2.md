@@ -1,0 +1,125 @@
+# Open Hyper AI v2 (OHA v2)
+
+A fork of [Open Hyper AI](https://github.com/forest0xia/dota2bot-OpenHyperAI) (the Steam Workshop script `3246316298`),
+based on the upstream `pr-140-refactor` branch, which is the readable source of the current workshop build
+(`0.7.41 - 2026/04/16`; the workshop copy is minified).
+
+v2 is installed **next to** the workshop script. The workshop files are never modified, and the
+installer can switch back to the old script at any time.
+
+Bots running v2 have names ending in **`.OHA2`** (the workshop version uses `.OHA`), so you can check in game
+which script is loaded.
+
+---
+
+## Install / uninstall
+
+The installer links `…/dota 2 beta/game/dota/scripts/vscripts/bots` to this repo's `bots/` folder.
+Whatever was in `vscripts/bots` before (for example the copy or link made by `quick-install-oha`) is moved to
+`vscripts/bots.oha-v2-backup`. Uninstalling removes the link and moves the backup back.
+
+| | Linux / macOS | Windows |
+|---|---|---|
+| install | `install/install-oha-v2.sh` | double-click `install\install-oha-v2.bat` |
+| uninstall + restore old | `install/uninstall-oha-v2.sh` | double-click `install\uninstall-oha-v2.bat` |
+| status | `install/oha-v2.sh status` | `powershell -ExecutionPolicy Bypass -File install\oha-v2.ps1 status` |
+
+* You don't need admin or root rights. Linux and macOS use a symlink. Windows uses a directory junction.
+* The installer finds Steam on its own, including extra library folders and Flatpak or Snap Steam. To set the path yourself, pass
+  `--dota "<…>/steamapps/common/dota 2 beta"` (or `-Dota` on Windows), or set the `DOTA_PATH` environment variable.
+* Every file and folder name is lowercase, and every `require` path matches. That means v2 runs on case-sensitive Linux without
+  the lowercase "Linux patch" step the workshop installer needs.
+
+### Playing
+
+1. Create a **Custom Lobby** and set **Server Location** to **Local Host**.
+2. For the bot teams, pick **Local Dev Script**. Picking the "Open Hyper AI" workshop entry still loads the old
+   workshop version.
+3. FretBots (optional, needs **Enable Cheats**): `sv_cheats 1; script_reload_code bots/fretbots`. This now loads v2's FretBots.
+
+### Permanent customization
+
+Upstream reads overrides from `vscripts/game/Customize`. v2 reads them from **`vscripts/game/customize_v2/`**
+(`general.lua`, `hero/<name>.lua`), so your v2 settings and your workshop settings don't overwrite each other.
+You can also edit `bots/customize/general.lua` in this repo directly.
+
+---
+
+## What changed
+
+### Patch 7.42 / 7.42a (the script targeted 7.41a)
+Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral data comes from d2vpkr `neutral_items.txt` and `npc_heroes.txt`.
+
+* **Items:** removed Javelin, Helm of the Overlord and Khanda. Hero builds that used them now buy
+  Vladmir's/Ristul's Devotion, Skadi, Ethereal Blade or Caduceus instead. Added the new upgrades (Caduceus, Skypiercer, Starforge,
+  Ristul's Devotion, Sabatons of Mordiggian, Bloodslinger) to the item tables. Component recipes come from the engine.
+  Bots can use the new actives: Skypiercer (Disarm), Caduceus (Force), Bloodslinger, Brick, and the Greater Horn of Battle.
+  Heaven's Halberd cast range is now 500.
+* **Neutral items:** there are now 4 tiers (0:00 / 15:00 / 30:00 / 50:00) and the item pools match 7.42. Enhancements are rolled from
+  the global pool plus the hero's primary-attribute pool, like the real game does. Both FretBots and Buff mode use this.
+* **Map:** the Dire fountain moved about 300 units toward the Dire Ancient. Tormentor now spawns at 15:00, and bots pick up the
+  Greater Horn of Battle it drops. Roshan's respawn now gets 1 minute shorter after each kill (minimum 5 minutes).
+  Twin Gates and towers are found at runtime, so their 7.42 moves need no change.
+* **Abilities:** rewrote the logic for Leshrac's Nihilism (now a no-target disarm plus dispel) and Chen's Zealot (now resurrects
+  the anointed creep). Removed abilities (Swiftslash, Drums of Slom, MegaMeepo, and others) were already nil-guarded.
+* **New hero Bex & Bogg:** added only to the name tables, so games with a human Bex don't break. Bots don't pick Bex.
+
+### Human-like reactions (`bots/funclib/systems/humanizer.lua`)
+* For enemy heroes, `IsCastingAbility`, `IsUsingAbility`, `IsChanneling` and `GetCurrentActiveAbility` only return true after a
+  reaction delay. Bots can no longer silence a hero during a spell's cast animation. Channels (TP, Black Hole, …) can still
+  be interrupted, because they last longer than the delay.
+* An enemy hero that has just come out of the fog, or just blinked, stays hidden from `GetNearbyHeroes` and `GetUnitList`
+  for one reaction time.
+* The delay depends on the lobby difficulty: Passive/Easy 0.40 s, Medium 0.32 s, Hard 0.26 s, Unfair 0.21 s. A random jitter of
+  −0.05 to +0.08 s is added each time. You can change this in `Customize.Humanize` in `bots/customize/general.lua`.
+* **Fog of war:** `GetUnitToUnitDistance`, `GetUnitToLocationDistance` and `GetExtrapolatedLocation` no longer give the real
+  position of an enemy hidden in fog. Before, a cached handle let bots track heroes through the fog.
+
+### Team play
+* Farm mode now gives way to a team fight nearby for **cores too**. Before, cores ignored fights until level 18. The join radius is
+  3200 for cores and 4000 for supports, and you can scale it with `Customize.TeamPlay.TeamFight_Join`.
+* Help-ally now checks every ally in range, not only the closest one. Its desire is 0.72 for nearby fights and 0.45 for far ones.
+  Before it was a flat 0.4, which lost against farm and push.
+* After `Group_Up_Minute` (default 22), farm desire goes down over time, and bots group up as soon as 3 allies are pushing or
+  doing Roshan or Tormentor.
+
+### Stuck bots
+* Every `Action_Move*` call now records the bot's destination. If a bot keeps trying to reach a far point but hardly moves
+  for 7 seconds, or keeps switching modes back and forth in place, it walks for 4 seconds to an allied group, its lane front,
+  or the nearest allied tower.
+* Ward spots that a support can't reach are skipped for 3 minutes. Some old spots may now be inside trees or cliffs after 7.42's mid lane and Twin Gate changes.
+
+### Wards and dewarding
+* Fixed the ward mode desire. It used to work out to `HP * 0.6 * 0.6`, at most 0.36, which almost always lost against other modes.
+* Fixed a bug where a support could walk to a sentry spot and plant an observer there.
+* Both supports now buy vision. Pos 5 mainly buys observers and pos 4 mainly buys sentries, and each also carries one of the other
+  type later in the game. If only one support is a bot, it buys both. Combined observer and sentry stacks are counted correctly,
+  and bots can buy the last ward in stock.
+* Bots now deward proactively: supports place sentries at the enemy team's usual ward spots on our half of the map, rechecking
+  each spot every 5 minutes. Any enemy ward that becomes visible gets attacked, by supports first.
+
+### FretBots: low difficulty votes no longer snowball late
+On low votes, several bonuses grew with game time no matter which difficulty you voted. v2 uses a factor
+`f = difficulty / 5`, limited to 0.1–1. Difficulty 5 and higher are unchanged.
+
+* Base mana regen used to grow with no limit, to about 10 mana/s at 40 minutes even on difficulty 1. It now grows `f` times as fast and
+  is capped at `2 + 6f`.
+* The rubber band on the human kill lead (dynamic difficulty: GPM base, increment and cap, death-bonus chance and stats) is scaled by `f`,
+  and starts at a bigger kill lead.
+* Death-award caps are scaled by `max(0.2, f)`, chances by `0.5 + 0.5f`, and bots get at most 1 award per death below difficulty 3.
+* The GPM/XPM catch-up clamp grows `f` times as fast. After minute 25, per-minute gold and XP catch-up shrinks by up to 48% on difficulty 1.
+* Neutral item timings are pulled toward the real game timings.
+* Fixed a bug where dynamic difficulty read an undefined global `victim` and threw an error on every bot death. Because of that,
+  death bonuses never ran.
+
+---
+
+## Development
+
+* The **Lua under `bots/` is the source of truth** in v2. `typescript/` is kept only for reference. Don't run
+  `npm run build`, because it would overwrite v2's Lua changes.
+* `tools/check_lua.sh`: LuaJIT syntax check of every bot file.
+* `tools/test_humanizer.lua`: offline unit test of the reaction-time module with a mocked bot API
+  (`luajit tools/test_humanizer.lua`).
+* `tools/lowercase_paths.py`: the migration that lowercased all paths (safe to run again).
+* `git remote upstream` points to forest0xia/dota2bot-OpenHyperAI. The v2 work is on the `v2` branch.

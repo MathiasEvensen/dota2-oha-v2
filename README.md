@@ -1,3 +1,6 @@
+> **This is OHA v2**, a fork updated for patch 7.42a with human-like reactions, better team play, warding and a gentler
+> FretBots low difficulty. See **[README_V2.md](README_V2.md)** for install/uninstall and the full change list.
+
 # Open Hyper AI (OHA) - Dota 2 Bot Scripts
 
 **The most feature-rich custom bot script for Dota 2.** Play against bots that actually fight, farm, push, and use items intelligently.
