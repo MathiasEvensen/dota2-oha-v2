@@ -453,6 +453,9 @@ end
 	| 1.5           | 0    | 120  | 720  | 2020 | 3600 |
 --]]
 function NeutralItems:GetTimingDifficultyScaleShift(tier)
-	local timingDifficultyShift = (Settings.neutralItems.timingsDefault[tier] - Settings.neutralItems.timings[tier]) * (1 - math.min(Settings.difficultyScale, 2))
+	-- OHA v2: on low difficulty votes pull neutral timings much closer to the real game timings
+	local scale = math.min(Settings.difficultyScale, 2) * (Settings.lowDifficultyFactor or 1)
+	if Settings.neutralItems.timingsDefault[tier] == nil or Settings.neutralItems.timings[tier] == nil then return 0 end
+	local timingDifficultyShift = (Settings.neutralItems.timingsDefault[tier] - Settings.neutralItems.timings[tier]) * (1 - scale)
 	return timingDifficultyShift
 end

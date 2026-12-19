@@ -411,12 +411,17 @@ function AwardBonus:GetPerMinuteBonus(bot, gpm, xpm)
 
 	if Settings.difficulty >= 1 then
 		-- 增加基础回蓝，按照难度和分钟数翻倍
-		-- log('Enabled bots with extra regens for diffculty scale = '..Settings.difficultyScale)
+		-- OHA v2: the original formula grew without limit (~10 mana/s at 40 min on difficulty 1).
+		-- Scale the growth with the low-difficulty factor and cap it.
+		local f = Settings.lowDifficultyFactor or 1
+		local perMinute
 		if Utilities:IsTurboMode() then
-			bot:SetBaseManaRegen((0.4 + Settings.difficultyScale * 0.5) * 0.5 * Utilities:GetAbsoluteTime() / 60)
+			perMinute = (0.4 + Settings.difficultyScale * 0.5) * 0.5
 		else
-			bot:SetBaseManaRegen((0.2 + Settings.difficultyScale * 0.5) * 0.5 * Utilities:GetAbsoluteTime() / 60)
+			perMinute = (0.2 + Settings.difficultyScale * 0.5) * 0.5
 		end
+		local cap = (f < 1) and (2 + 6 * f) or 25
+		bot:SetBaseManaRegen(math.min(cap, perMinute * f * Utilities:GetAbsoluteTime() / 60))
 	end
 
 	return gpmBonus, xpmBonus
@@ -480,6 +485,10 @@ function AwardBonus:GetSpecificPerMinuteBonus(bot, pmBot, roleTable, settings)
 	end
 	-- Figure out how much gold this is to provide the bump
 	local bonus = Utilities:Round(pmClamped * (Utilities:GetTime() / 60))
+	-- OHA v2: low difficulty late game taper
+	if Settings.GetLateGameTaper then
+		bonus = Utilities:Round(bonus * Settings:GetLateGameTaper())
+	end
 	-- New and Improved! Throttle if bots are too far ahead
 	local throttle, botTeam = GameState:GetThrottle()
 	if throttle ~= nil and bot.stats.team == botTeam then

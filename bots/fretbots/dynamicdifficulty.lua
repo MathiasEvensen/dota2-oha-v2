@@ -41,11 +41,12 @@ function DynamicDifficulty:Adjust(victim)
 	-- do not do anything for humans
 	if not victim.stats.isBot then return end
 	for _, knob in ipairs(Settings.dynamicDifficulty.knobs) do
-		if knob == 'xpm' or knob == 'gpm' and Settings.dynamicDifficulty[knob].enabled then
-			-- GPM
-			DynamicDifficulty:MakeAdjustment('gpm')
-			-- XPM
-			DynamicDifficulty:MakeAdjustment('xpm')
+		if knob == 'xpm' or knob == 'gpm' then
+			-- OHA v2: adjust only the knob being iterated, and pass the victim along
+			-- (it used to read an undefined global `victim`, which threw on every bot death).
+			if Settings.dynamicDifficulty[knob].enabled then
+				DynamicDifficulty:MakeAdjustment(knob, victim)
+			end
 		else
 			if Settings.dynamicDifficulty[knob].enabled then
 				DynamicDifficulty:AdjustDeathBonus(knob, victim)
@@ -55,7 +56,7 @@ function DynamicDifficulty:Adjust(victim)
 end
 
 -- Makes an adjustment to one of the two knobs (gpm / xpm)
-function DynamicDifficulty:MakeAdjustment(knob)
+function DynamicDifficulty:MakeAdjustment(knob, victim)
 	local bonus, advantage, increments =
 			DynamicDifficulty:GetCurrentAdjustment(Settings.dynamicDifficulty[knob], victim)
 	if bonus >= 0 then
@@ -77,8 +78,8 @@ end
 -- Returns current scaling data for a given dynamic adjustment
 function DynamicDifficulty:GetCurrentAdjustment(settings, victim)
 	--if this adjustment is not enabled, return 0
-	if not settings.enabled then
-		return 0
+	if settings == nil or not settings.enabled or victim == nil or victim.stats == nil then
+		return 0, 0, 0
 	end
 	local bonus = 0
 	local kills = victim.stats.humanKillAdvantage
@@ -104,12 +105,13 @@ function DynamicDifficulty:GetCurrentAdjustment(settings, victim)
 		return bonus, advantage, increments
 	-- below threshold, return 0
 	else
-		return 0
+		return 0, advantage, 0
 	end
 end
 
 -- Makes dynamic death bonus adjustments
 function DynamicDifficulty:AdjustDeathBonus(knob, bot)
+	local victim = bot
 	-- offset
 	local bonus, advantage, increments =
 			DynamicDifficulty:GetCurrentAdjustment(Settings.dynamicDifficulty[knob], victim)

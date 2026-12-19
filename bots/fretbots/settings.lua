@@ -137,9 +137,78 @@ function Settings:CalculateDifficultyScale(difficulty)
 	return difficultyScale
 end
 
+-- OHA v2: gentler bonus growth for low difficulty votes.
+-- Low votes (especially 1-2) used to snowball in the late game because several bonus sources grow
+-- with game time and with the humans' kill lead, independently of the voted difficulty:
+--   * base mana regen grew linearly forever (~10 mana/s at 40 min even on difficulty 1)
+--   * dynamic difficulty (rubber band on human kill lead) added up to +200 GPM regardless of difficulty
+--   * GPM/XPM catch-up clamps grew every minute, death-bonus caps were the same for every difficulty
+-- lowDifficultyFactor f = difficulty / 5 (clamped 0.1 .. 1). Difficulty >= 5 keeps the original tuning.
+local function V2Base()
+	if Settings._v2Base == nil then
+		Settings._v2Base = {
+			gpmPerMinuteScale = Settings.gpm.perMinuteScale,
+			xpmPerMinuteScale = Settings.xpm.perMinuteScale,
+			awardCap = Utilities:CloneTable(Settings.awardCap),
+			maxAwards = Settings.deathBonus.maxAwards,
+			chance = Utilities:CloneTable(Settings.deathBonus.chance),
+			dd = Utilities:CloneTable(Settings.dynamicDifficulty),
+		}
+	end
+	return Settings._v2Base
+end
+
+function Settings:ApplyDifficultyProfile(difficulty)
+	local base = V2Base()
+	local f = math.max(0.1, math.min(1, (difficulty or 0) / 5))
+	Settings.lowDifficultyFactor = f
+
+	Settings.gpm.perMinuteScale = base.gpmPerMinuteScale * f
+	Settings.xpm.perMinuteScale = base.xpmPerMinuteScale * f
+
+	local capScale = math.max(0.2, f)
+	for k, v in pairs(base.awardCap) do
+		Settings.awardCap[k] = v * capScale
+	end
+	for k, v in pairs(base.chance) do
+		Settings.deathBonus.chance[k] = v * (0.5 + 0.5 * f)
+	end
+	Settings.deathBonus.maxAwards = (f < 0.6) and 1 or base.maxAwards
+
+	for _, knob in ipairs({'gpm', 'xpm', 'levels', 'stats'}) do
+		local b = base.dd[knob]
+		local d = Settings.dynamicDifficulty[knob]
+		if b ~= nil and d ~= nil then
+			d.base = b.base * f
+			d.increment = b.increment * f
+			d.cap = math.max(knob == 'stats' and 1 or 0, b.cap * f)
+			-- rubber band kicks in later on low difficulty
+			d.advantageThreshold = b.advantageThreshold + math.floor((1 - f) * 6)
+			if b.chanceAdjust ~= nil and d.chanceAdjust ~= nil then
+				d.chanceAdjust.base = b.chanceAdjust.base * f
+			end
+		end
+	end
+
+	local msg = string.format('[OHA v2] Difficulty %.1f profile: bonus factor %.2f', difficulty or 0, f)
+	Debug:Print(msg)
+	print(msg)
+end
+
+-- Late game taper for low difficulties: per-minute gold/xp catch-up is reduced after 25 min.
+function Settings:GetLateGameTaper()
+	local f = Settings.lowDifficultyFactor or 1
+	if f >= 1 then return 1 end
+	local minutes = Utilities:GetTime() / 60
+	local t = math.max(0, math.min(1, (minutes - 25) / 20))
+	return 1 - (1 - f) * t * 0.6
+end
+
 -- Sets difficulty value
 function Settings:Initialize(difficulty)
 	Settings.difficultyScale = Settings:CalculateDifficultyScale(difficulty)
+	Settings.difficulty = difficulty
+	Settings:ApplyDifficultyProfile(difficulty)
 	-- Print
 	local msg = 'Difficulty Scale: '..Settings.difficultyScale
 	Debug:Print(msg)
@@ -344,6 +413,7 @@ function StartCallback(resJsonObj)
 			Utilities:Print(string.format(Localization.Get('fret_default_diff_limit'), diffNum, diffNum, resJsonObj.needed_wins, Settings.difficulty, diffNum), MSG_WARNING)
 			Settings.difficulty = diffNum
 			Settings.difficultyScale = Settings:CalculateDifficultyScale(diffNum)
+			Settings:ApplyDifficultyProfile(diffNum)
 		end
     end
 
@@ -1040,6 +1110,7 @@ function Settings:SetValue(objectText, value)
 		if tokens[1] == 'difficulty' then
 			Settings.difficulty = value
 			Settings.difficultyScale = Settings:CalculateDifficultyScale(value)
+			Settings:ApplyDifficultyProfile(value)
 			NeutralItems:InitializeFindTimings()
 			log('New difficulty: %s. New difficultyScale: %s', Settings.difficulty, Settings.difficultyScale)
 		end
