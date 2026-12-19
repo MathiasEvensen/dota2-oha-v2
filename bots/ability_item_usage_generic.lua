@@ -3000,7 +3000,7 @@ end
 --天堂
 X.ConsiderItemDesire["item_heavens_halberd"] = function( hItem )
 
-	local nCastRange = 700 + aetherRange
+	local nCastRange = 500 + aetherRange -- 7.42: Disarm cast range 750 -> 500
 	local sCastType = 'unit'
 	local hEffectTarget = nil
 	local sCastMotive = nil
@@ -8742,6 +8742,49 @@ function X.SetAbilityItemList(heroAbility, items, abilityLvlup)
 end
 
 X.AbilityLevelUpThink = AbilityLevelUpThink
+-- 7.42 new items that share actives with existing ones
+X.ConsiderItemDesire["item_skypiercer"] = X.ConsiderItemDesire["item_heavens_halberd"]   -- Disarm (shared CD)
+X.ConsiderItemDesire["item_caduceus"] = X.ConsiderItemDesire["item_force_staff"]         -- Force (identical)
+X.ConsiderItemDesire["item_bloodslinger"] = X.ConsiderItemDesire["item_blood_grenade"]   -- Sling Grenade (longer range)
+
+-- 7.42 Brick (tier 2 neutral): unit target, breaks barriers and deals physical damage.
+X.ConsiderItemDesire["item_brick"] = function( hItem )
+	local nCastRange = Fu.GetProperCastRange(false, bot, hItem:GetCastRange())
+	local nDamage = 150
+	local nEnemyHeroes = bot:GetNearbyHeroes(math.min(nCastRange + 200, 1600), true, BOT_MODE_NONE)
+
+	for _, enemyHero in pairs(nEnemyHeroes) do
+		if Fu.IsValidHero(enemyHero)
+		and Fu.IsInRange(bot, enemyHero, nCastRange)
+		and Fu.CanBeAttacked(enemyHero)
+		and not Fu.IsSuspiciousIllusion(enemyHero)
+		and Fu.CanKillTarget(enemyHero, nDamage, DAMAGE_TYPE_PHYSICAL)
+		then
+			return BOT_ACTION_DESIRE_HIGH, enemyHero, 'unit'
+		end
+	end
+
+	if Fu.IsGoingOnSomeone(bot)
+	and Fu.IsValidHero(botTarget)
+	and Fu.CanBeAttacked(botTarget)
+	and Fu.IsInRange(bot, botTarget, nCastRange)
+	and not Fu.IsSuspiciousIllusion(botTarget)
+	then
+		return BOT_ACTION_DESIRE_HIGH, botTarget, 'unit'
+	end
+
+	return BOT_ACTION_DESIRE_NONE
+end
+
+-- 7.42 Greater Horn of Battle (Tormentor drop): summons a wave of super creeps on every lane.
+-- No downside to using it, so pop it as soon as we are alive and not hiding in base.
+X.ConsiderItemDesire["item_horn_of_battle_greater"] = function( hItem )
+	if DotaTime() < 0 or not bot:IsAlive() or bot:IsInvisible() then
+		return BOT_ACTION_DESIRE_NONE
+	end
+	return BOT_ACTION_DESIRE_HIGH, nil, 'none'
+end
+
 X.BuybackUsageThink = BuybackUsageThink
 X.AbilityUsageThink = AbilityUsageThink
 X.ItemUsageThink = ItemUsageThink

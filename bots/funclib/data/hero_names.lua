@@ -127,4 +127,5 @@ return {
 	['npc_dota_hero_ringmaster'] = {sNormName='百戏大王', sShortName='ringmaster', sCnName='百戏大王', sEnName='Ring Master'},
 	['npc_dota_hero_kez'] = {sNormName='凯', sShortName='kez', sCnName='凯', sEnName='Kez'},
 	['npc_dota_hero_largo'] = {sNormName='拉尔戈', sShortName='largo', sCnName='拉尔戈', sEnName='Largo'},
+	['npc_dota_hero_bex'] = {sNormName='Bex & Bogg', sShortName='bex', sCnName='Bex & Bogg', sEnName='Bex & Bogg'},
 }

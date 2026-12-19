@@ -40,7 +40,7 @@ sRoleItemsBuyList['pos_1'] = {
 	"item_manta",--
 	"item_black_king_bar",--
 	"item_aghanims_shard",
-	"item_angels_demise",--
+	"item_skadi",-- 7.42: Khanda removed
 	"item_satanic",--
 	"item_moon_shard",
 	"item_butterfly",--

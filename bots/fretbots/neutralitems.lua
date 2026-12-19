@@ -111,11 +111,18 @@ function NeutralItems:RemoveEnhancement(unit)
 	end
 end
 
-function NeutralItems:GetRandomEnhancementByTier(tier)
+function NeutralItems:GetRandomEnhancementByTier(tier, unit)
     local filtered = {}
-    for _, enh in ipairs(masterNeutralTable.enhancements) do
-        if enh.tier == tier then
-            table.insert(filtered, enh)
+    -- 7.42: enhancements are rolled from the global pool + the hero's primary attribute pool
+    local attr = nil
+    if unit ~= nil and unit.GetPrimaryAttribute ~= nil then attr = unit:GetPrimaryAttribute() end
+    if masterNeutralTable.GetEnhancementsFor ~= nil then
+        filtered = masterNeutralTable.GetEnhancementsFor(tier, attr)
+    else
+        for _, enh in ipairs(masterNeutralTable.enhancements) do
+            if enh.tier == tier then
+                table.insert(filtered, enh)
+            end
         end
     end
 
@@ -131,14 +138,20 @@ end
 function NeutralItems:CreateAndInsert(bot, itemName, tier)
 	if bot:HasRoomForItem(itemName, true, true) then
 		local item = CreateItem(itemName, bot, bot)
+		if item == nil then
+			print('[FretBots][NeutralItems] CreateItem failed for '..tostring(itemName)..' (removed in this patch?)')
+			return false
+		end
 		item:SetPurchaseTime(0)
 		bot:AddItem(item)
 
-		local enhancement = NeutralItems:GetRandomEnhancementByTier(tier)
+		local enhancement = NeutralItems:GetRandomEnhancementByTier(tier, bot)
 		if enhancement then
 			local enha = CreateItem(enhancement.name, bot, bot)
-			enha:SetPurchaseTime(0)
-			bot:AddItem(enha)
+			if enha ~= nil then
+				enha:SetPurchaseTime(0)
+				bot:AddItem(enha)
+			end
 		end
 		bot.stats.neutralTier = tier
 		-- The following has been obviated due to royal jelly rework.

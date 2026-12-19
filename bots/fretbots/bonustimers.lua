@@ -59,14 +59,15 @@ local maxTier = 5
 -- Per Minute Timer Interval
 local perMinuteTimerInterval = 60
 -- amount of neutrals found per tier
+-- 7.42: neutral tiers reduced from 5 to 4
 local tierAwards = {
-	[2] = {0,0,0,0,0},
-	[3] = {0,0,0,0,0}
+	[2] = {0,0,0,0},
+	[3] = {0,0,0,0}
 }
 -- current neutral items available to dole
 NeutralStash = {
-	[2] = {{},{},{},{},{}},
-	[3] = {{},{},{},{},{}},
+	[2] = {{},{},{},{}},
+	[3] = {{},{},{},{}},
 }
 -- all items ever found
 AwardedNeutrals = {}
@@ -78,7 +79,7 @@ local masterNeutralTable = require('bots.fretbots.settingsneutralitemtable')
 function BonusTimers:IsFindingDone()
 	for team = 2, 3 do
 	for i, count in ipairs(tierAwards[team]) do
-		if count < Settings.neutralItems.maxPerTier[i] then
+		if count < (Settings.neutralItems.maxPerTier[i] or 0) then
 			return false
 		end
 	end

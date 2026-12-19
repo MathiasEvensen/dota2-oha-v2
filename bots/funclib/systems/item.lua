@@ -153,7 +153,7 @@ Item['sBasicItems'] = {
 	'item_holy_locket',
 	'item_hyperstone',
 	'item_infused_raindrop',
-	'item_javelin',
+--	'item_javelin', -- removed from game in 7.42
 	'item_lifesteal',
 	'item_magic_stick',
 	'item_mantle',
@@ -321,6 +321,13 @@ Item['sTopItems'] = {
 	'item_hydras_breath',
 	'item_consecrated_wraps',
 	'item_crellas_crozier',
+	-- 7.42
+	'item_bloodslinger',
+	'item_caduceus',
+	'item_ristuls_devotion',
+	'item_berserkers_sabatons',
+	'item_skypiercer',
+	'item_starforge',
 }
 
 local tTopItemList = ListToSet(Item['sTopItems'])
@@ -601,13 +608,16 @@ local autoComponentItems = {
 	'item_vanguard', 'item_veil_of_discord', 'item_vladmir', 'item_wraith_band',
 	'item_yasha_and_kaya',
 	'item_falcon_blade', 'item_orb_of_corrosion', 'item_witch_blade',
-	'item_gungir', 'item_mage_slayer', 'item_helm_of_the_overlord',
+	'item_gungir', 'item_mage_slayer', -- 'item_helm_of_the_overlord' removed in 7.42
 	'item_overwhelming_blink', 'item_swift_blink', 'item_arcane_blink',
 	'item_wind_waker', 'item_revenants_brooch', 'item_boots_of_bearing',
 	'item_pavise', 'item_phylactery', 'item_harpoon', 'item_disperser',
-	'item_blood_grenade', 'item_angels_demise', 'item_devastator',
+	'item_blood_grenade', 'item_devastator', -- 'item_angels_demise' (Khanda) removed in 7.42
 	'item_essence_distiller', 'item_specialists_array', 'item_hydras_breath',
 	'item_consecrated_wraps', 'item_crellas_crozier',
+	-- 7.42 new upgrades
+	'item_bloodslinger', 'item_caduceus', 'item_ristuls_devotion', 'item_berserkers_sabatons',
+	'item_skypiercer', 'item_starforge',
 	'item_new_1', 'item_new_2', 'item_new_3', 'item_new_4', 'item_new_5', 'item_new_6',
 }
 for _, name in pairs(autoComponentItems) do
