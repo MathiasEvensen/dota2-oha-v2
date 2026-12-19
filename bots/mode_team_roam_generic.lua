@@ -2,15 +2,15 @@ local bot = GetBot()
 local botName = bot:GetUnitName()
 if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 
-local Utils = require(GetScriptDirectory()..'/FuncLib/systems/utils')
-local EnemyRoles = require(GetScriptDirectory()..'/FuncLib/hero/enemy_role_estimation')
-local Localization = require(GetScriptDirectory()..'/FuncLib/systems/localization')
-local Customize = require(GetScriptDirectory()..'/FuncLib/systems/custom_loader')
+local Utils = require(GetScriptDirectory()..'/funclib/systems/utils')
+local EnemyRoles = require(GetScriptDirectory()..'/funclib/hero/enemy_role_estimation')
+local Localization = require(GetScriptDirectory()..'/funclib/systems/localization')
+local Customize = require(GetScriptDirectory()..'/funclib/systems/custom_loader')
 Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
-local Fu = require(GetScriptDirectory()..'/FuncLib/func_utils')
-local Item = require(GetScriptDirectory()..'/FuncLib/systems/item')
-local Roles = require(GetScriptDirectory()..'/FuncLib/systems/role')
-local AttackSpecialUnit = require(GetScriptDirectory()..'/FuncLib/hero/special_units')
+local Fu = require(GetScriptDirectory()..'/funclib/func_utils')
+local Item = require(GetScriptDirectory()..'/funclib/systems/item')
+local Roles = require(GetScriptDirectory()..'/funclib/systems/role')
+local AttackSpecialUnit = require(GetScriptDirectory()..'/funclib/hero/special_units')
 
 local X = {}
 local team = GetTeam()

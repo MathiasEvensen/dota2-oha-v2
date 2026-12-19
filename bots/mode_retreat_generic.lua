@@ -1,6 +1,6 @@
 local X = {}
 
-local Fu = require(GetScriptDirectory()..'/FuncLib/func_utils')
+local Fu = require(GetScriptDirectory()..'/funclib/func_utils')
 
 local bot = GetBot()
 

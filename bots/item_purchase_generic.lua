@@ -3,10 +3,10 @@ local botName = bot:GetUnitName()
 if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 
 if GAMEMODE_ARDM == nil then GAMEMODE_ARDM = 20 end
-local Item = require( GetScriptDirectory()..'/FuncLib/systems/item' )
-local Role = require( GetScriptDirectory()..'/FuncLib/systems/role' )
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils')
-local Utils = require( GetScriptDirectory()..'/FuncLib/systems/utils')
+local Item = require( GetScriptDirectory()..'/funclib/systems/item' )
+local Role = require( GetScriptDirectory()..'/funclib/systems/role' )
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils')
+local Utils = require( GetScriptDirectory()..'/funclib/systems/utils')
 
 local X = {}
 
@@ -17,7 +17,7 @@ then
 	return
 end
 
-local BotBuild = require( GetScriptDirectory() .. "/BotsLib/" .. string.gsub( botName, "npc_dota_", "" ) )
+local BotBuild = require( GetScriptDirectory() .. "/botslib/" .. string.gsub( botName, "npc_dota_", "" ) )
 
 if BotBuild == nil then return end
 
@@ -454,7 +454,7 @@ function ItemPurchaseThink()
 
 		-- Load new hero's item build
 		local heroFile = string.gsub(botName, "npc_dota_", "")
-		local ok, newBuild = pcall(dofile, GetScriptDirectory().."/BotsLib/"..heroFile)
+		local ok, newBuild = pcall(dofile, GetScriptDirectory().."/botslib/"..heroFile)
 		if ok and newBuild ~= nil and newBuild['sBuyList'] ~= nil then
 			BotBuild = newBuild
 			sPurchaseList = newBuild['sBuyList']
@@ -576,7 +576,7 @@ function ItemPurchaseThink()
 
 		-- Reload BotBuild to get new role's item list
 		local heroFile = string.gsub(botName, "npc_dota_", "")
-		local ok, newBuild = pcall(dofile, GetScriptDirectory().."/BotsLib/"..heroFile)
+		local ok, newBuild = pcall(dofile, GetScriptDirectory().."/botslib/"..heroFile)
 		if ok and newBuild ~= nil and newBuild['sBuyList'] ~= nil then
 			BotBuild = newBuild
 			sPurchaseList = newBuild['sBuyList']

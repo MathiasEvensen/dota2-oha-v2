@@ -1,9 +1,9 @@
 local bot = GetBot()
 if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not string.find(bot:GetUnitName(), "hero") or bot:IsIllusion() then return end
 
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils' )
-local Localization = require( GetScriptDirectory()..'/FuncLib/systems/localization' )
-local HeroNames = require( GetScriptDirectory()..'/FretBots/HeroNames' )
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils' )
+local Localization = require( GetScriptDirectory()..'/funclib/systems/localization' )
+local HeroNames = require( GetScriptDirectory()..'/fretbots/heronames' )
 
 local function GetLocalizedHeroName(unit)
 	if unit == nil then return '' end

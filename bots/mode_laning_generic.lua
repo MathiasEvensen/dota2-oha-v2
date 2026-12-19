@@ -1,8 +1,8 @@
-local Utils = require( GetScriptDirectory()..'/FuncLib/systems/utils')
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils')
+local Utils = require( GetScriptDirectory()..'/funclib/systems/utils')
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils')
 
-local Version      = require(GetScriptDirectory()..'/FuncLib/systems/version')
-local Localization = require(GetScriptDirectory()..'/FuncLib/systems/localization')
+local Version      = require(GetScriptDirectory()..'/funclib/systems/version')
+local Localization = require(GetScriptDirectory()..'/funclib/systems/localization')
 
 
 local bot = GetBot()
@@ -29,7 +29,7 @@ local numberAnnouncePrinted      = 1
 local announcementGapSeconds     = 6
 local isChangePosMessageDone     = false
 
-if Utils.BuggyHeroesDueToValveTooLazy[botName] then local_mode_laning_generic = dofile( GetScriptDirectory().."/FuncLib/systems/override_generic/mode_laning_generic" ) end
+if Utils.BuggyHeroesDueToValveTooLazy[botName] then local_mode_laning_generic = dofile( GetScriptDirectory().."/funclib/systems/override_generic/mode_laning_generic" ) end
 
 function GetDesire()
 	if ShouldSkipBotThink(GetBot()) then return 0 end

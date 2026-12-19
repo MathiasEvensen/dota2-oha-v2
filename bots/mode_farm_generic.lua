@@ -2,14 +2,14 @@ if GetBot():IsInvulnerable() or not GetBot():IsHero() or not string.find(GetBot(
 	return;
 end
 
-local Utils = require( GetScriptDirectory()..'/FuncLib/systems/utils' )
-local Version = require(GetScriptDirectory()..'/FuncLib/systems/version')
-local Localization = require( GetScriptDirectory()..'/FuncLib/systems/localization' )
-local Customize = require( GetScriptDirectory()..'/Customize/general' )
+local Utils = require( GetScriptDirectory()..'/funclib/systems/utils' )
+local Version = require(GetScriptDirectory()..'/funclib/systems/version')
+local Localization = require( GetScriptDirectory()..'/funclib/systems/localization' )
+local Customize = require( GetScriptDirectory()..'/customize/general' )
 
 local bot = GetBot();
 local X = {}
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils')
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils')
 local RB = Vector(-7174.000000, -6671.00000, 0.000000)
 local DB = Vector(7023.000000, 6450.000000, 0.000000)
 
@@ -84,7 +84,7 @@ function GetDesire()
 		local hasScepter = bot:HasModifier('modifier_item_ultimate_scepter_consumed')
 			or bot:FindItemSlot('item_ultimate_scepter') >= 0
 		if not hasScepter then
-			local Utils = require(GetScriptDirectory()..'/FuncLib/systems/utils')
+			local Utils = require(GetScriptDirectory()..'/funclib/systems/utils')
 			local ld = Utils.GetLoneDruid(bot)
 			if ld and ld.hero and Fu.IsValidHero(ld.hero) and ld.hero:IsAlive() then
 				if ld.hero:GetActiveMode() == BOT_MODE_FARM then
@@ -718,7 +718,7 @@ function Think()
 
 	-- Bear: attack what the hero is attacking (farm same target)
 	if bot.isBear or string.find(bot:GetUnitName(), 'lone_druid_bear') then
-		local Utils = require(GetScriptDirectory()..'/FuncLib/systems/utils')
+		local Utils = require(GetScriptDirectory()..'/funclib/systems/utils')
 		local ld = Utils.GetLoneDruid(bot)
 		if ld and ld.hero and Fu.IsValidHero(ld.hero) then
 			local heroTarget = ld.hero:GetAttackTarget()

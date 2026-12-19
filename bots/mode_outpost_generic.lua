@@ -1,5 +1,5 @@
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils')
-local Customize = require( GetScriptDirectory()..'/FuncLib/systems/custom_loader' )
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils')
+local Customize = require( GetScriptDirectory()..'/funclib/systems/custom_loader' )
 
 local bot = GetBot()
 local botName = bot:GetUnitName()

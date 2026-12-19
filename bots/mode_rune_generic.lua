@@ -1,6 +1,6 @@
 local X = {}
-local Fu = require(GetScriptDirectory()..'/FuncLib/func_utils')
-local Customize = require(GetScriptDirectory()..'/FuncLib/systems/custom_loader')
+local Fu = require(GetScriptDirectory()..'/funclib/func_utils')
+local Customize = require(GetScriptDirectory()..'/funclib/systems/custom_loader')
 Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 
 local bot = GetBot()

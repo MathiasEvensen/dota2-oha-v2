@@ -7,13 +7,13 @@ if not bot.frameProcessTime then bot.frameProcessTime = 0.1 end
 local team = GetTeam()
 local bDebugMode = ( 10 == 10 )
 
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils' )
-local Utils = require( GetScriptDirectory()..'/FuncLib/systems/utils' )
-local BotBuild = dofile( GetScriptDirectory().."/BotsLib/"..string.gsub( botName, "npc_dota_", "" ) )
-local Localization = require( GetScriptDirectory()..'/FuncLib/systems/localization' )
-local Customize = require(GetScriptDirectory()..'/FuncLib/systems/custom_loader')
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils' )
+local Utils = require( GetScriptDirectory()..'/funclib/systems/utils' )
+local BotBuild = dofile( GetScriptDirectory().."/botslib/"..string.gsub( botName, "npc_dota_", "" ) )
+local Localization = require( GetScriptDirectory()..'/funclib/systems/localization' )
+local Customize = require(GetScriptDirectory()..'/funclib/systems/custom_loader')
 Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
-local okDispel, Dispel = pcall(require, GetScriptDirectory()..'/FuncLib/systems/dispel')
+local okDispel, Dispel = pcall(require, GetScriptDirectory()..'/funclib/systems/dispel')
 if not okDispel then Dispel = nil end
 if GAMEMODE_TURBO == nil then GAMEMODE_TURBO = 23 end
 if GAMEMODE_ARDM == nil then GAMEMODE_ARDM = 20 end
@@ -52,7 +52,7 @@ local tHiddenAbilitySwapMap = {
 local function ReloadBotBuild(reason)
 	local heroFile = string.gsub(botName, "npc_dota_", "")
 	log("[Reload] %s for %s, loading BotsLib/%s", reason, botName, heroFile)
-	local ok, newBuild = pcall(dofile, GetScriptDirectory().."/BotsLib/"..heroFile)
+	local ok, newBuild = pcall(dofile, GetScriptDirectory().."/botslib/"..heroFile)
 	if ok and newBuild ~= nil then
 		BotBuild = newBuild
 		bDeafaultAbilityHero = BotBuild['bDeafaultAbility']
@@ -111,7 +111,7 @@ local function RefreshBotHandle()
 		bNeedARDMReload = false
 		local heroFile = string.gsub(botName, "npc_dota_", "")
 		log("[ARDM] Loading BotsLib/%s.lua for %s", heroFile, botName)
-		local ok, newBuild = pcall(dofile, GetScriptDirectory().."/BotsLib/"..heroFile)
+		local ok, newBuild = pcall(dofile, GetScriptDirectory().."/botslib/"..heroFile)
 		if not ok then
 			log("[ARDM] dofile FAILED for %s: %s", heroFile, newBuild)
 		end
@@ -8655,7 +8655,7 @@ local winTriggerTime = 0
 local EndGameLocalization = nil
 local function GetEndGameMsg(key)
 	if EndGameLocalization == nil then
-		local ok, loc = pcall(require, GetScriptDirectory()..'/FuncLib/systems/localization')
+		local ok, loc = pcall(require, GetScriptDirectory()..'/funclib/systems/localization')
 		EndGameLocalization = ok and loc or false
 	end
 	if EndGameLocalization and EndGameLocalization.Get then

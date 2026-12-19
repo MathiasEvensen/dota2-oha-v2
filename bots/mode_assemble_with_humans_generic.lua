@@ -4,8 +4,8 @@ local bot = GetBot()
 local botName = bot:GetUnitName()
 if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils' )
-local Localization = require( GetScriptDirectory()..'/FuncLib/systems/localization' )
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils' )
+local Localization = require( GetScriptDirectory()..'/funclib/systems/localization' )
 
 local Tormentor = nil
 local TormentorLocation = 0

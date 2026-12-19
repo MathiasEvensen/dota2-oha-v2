@@ -2,8 +2,8 @@ local bot = GetBot();
 local botName = bot:GetUnitName();
 if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 
-local Fu = require(GetScriptDirectory()..'/FuncLib/func_utils')
-local Customize = require(GetScriptDirectory()..'/FuncLib/systems/custom_loader')
+local Fu = require(GetScriptDirectory()..'/funclib/func_utils')
+local Customize = require(GetScriptDirectory()..'/funclib/systems/custom_loader')
 Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 
 local botTeam = bot:GetTeam()

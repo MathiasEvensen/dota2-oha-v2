@@ -1,11 +1,11 @@
 local bot = GetBot()
 local botName = bot:GetUnitName()
 
-local Utils = require( GetScriptDirectory()..'/FuncLib/systems/utils')
+local Utils = require( GetScriptDirectory()..'/funclib/systems/utils')
 
 local local_mode_attack_generic
 if not ShouldSkipBotThink(bot) and Utils.BuggyHeroesDueToValveTooLazy[botName] then
-	local_mode_attack_generic = dofile( GetScriptDirectory().."/FuncLib/systems/override_generic/mode_attack_generic" )
+	local_mode_attack_generic = dofile( GetScriptDirectory().."/funclib/systems/override_generic/mode_attack_generic" )
 end
 
 if local_mode_attack_generic ~= nil then

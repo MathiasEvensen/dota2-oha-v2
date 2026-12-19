@@ -1,5 +1,5 @@
 local bot = GetBot()
-local Fu = require( GetScriptDirectory()..'/FuncLib/func_utils' )
+local Fu = require( GetScriptDirectory()..'/funclib/func_utils' )
 
 function GetDesire()
 	if ShouldSkipBotThink(GetBot()) then return 0 end

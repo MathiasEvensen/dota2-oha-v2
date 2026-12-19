@@ -1,4 +1,4 @@
-local Push = require( GetScriptDirectory()..'/FuncLib/systems/push')
+local Push = require( GetScriptDirectory()..'/funclib/systems/push')
 local bot = GetBot()
 if bot.PushLaneDesire == nil then bot.PushLaneDesire = {0, 0, 0} end
 
