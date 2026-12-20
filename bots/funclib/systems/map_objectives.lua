@@ -21,7 +21,7 @@ local SHRINE_INTERVAL = 420
 local SHRINE_STAND = 170      -- stand this far from the shrine center (radius is 300)
 local SHRINE_HOLD = 4.5       -- countdown is 3 s; stand a bit longer before calling it done
 local SHRINE_GIVE_UP = 75     -- one trip may take at most this long
-local LANTERN_RANGE = 180     -- ability_lamp_use cast range is 200
+local LANTERN_RANGE = 500     -- issue the channel order from here; the engine walks into the 200 cast range
 local LANTERN_HOLD = 400      -- we assume a watcher we took stays ours this long
 local CLAIM_TTL = 3
 

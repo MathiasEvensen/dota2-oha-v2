@@ -249,10 +249,12 @@ function Think()
 
 	-- Outpost capture action
 	if bOutpostActive and ClosestOutpost ~= nil then
-		if GetUnitToUnitDistance(bot, ClosestOutpost) > 300 then
+		-- cast order from 600: the engine walks into cast range itself (the center of the building can't be reached)
+		if GetUnitToUnitDistance(bot, ClosestOutpost) > 600 then
 			bot:Action_MoveToLocation(ClosestOutpost:GetLocation())
 			return
 		else
+			if hAbilityCapture == nil then hAbilityCapture = bot:GetAbilityByName('ability_capture') end
 			if hAbilityCapture then
 				bot:Action_UseAbilityOnEntity(hAbilityCapture, ClosestOutpost)
 			else
@@ -2257,36 +2259,94 @@ end
 --------------------------------------------------------------------
 -- Outpost capture helpers
 --------------------------------------------------------------------
-function ConsiderOutpostCapture()
+-- v2 rules (patch 7.27+): an outpost on our half can be taken back any time; the enemy's one only after
+-- one of their T2 towers is down. Outposts are invulnerable buildings (captured, never attacked), so
+-- IsInvulnerable() says nothing about whether we can capture one: failed channels put it on a cooldown.
+local OUTPOST_RANGE = 3500
+local nNextOutpostScan = -1000
+local tOutpostFail = {}      -- key -> { n = failed channels, untilT = time }
+local fOutpostChannelSince = nil
+local hOutpostChanneled = nil
+
+local function OutpostKey(h)
+	local loc = h:GetLocation()
+	if loc == nil then return nil end
+	return math.floor(loc.x / 100)..','..math.floor(loc.y / 100)
+end
+
+local function IsOutpostUnit(unit)
+	local okN, name = pcall(unit.GetUnitName, unit)
+	if not okN or name == nil then return false end
+	return string.find(name, 'OutpostName') ~= nil or string.find(name, 'npc_dota_watch_tower') ~= nil
+end
+
+local function ScanOutposts()
+	if DotaTime() < nNextOutpostScan then return end
+	nNextOutpostScan = DotaTime() + 30
+	local tFound = {}
+	for _, unit in pairs(GetUnitList(UNIT_LIST_ALL) or {}) do
+		if IsOutpostUnit(unit) then table.insert(tFound, unit) end
+	end
+	if #tFound > 0 then
+		Outposts = tFound
+		if IsDebug and not DidWeGetOutpost then log('[OUTPOST] %s found %d outposts', botName, #tFound) end
+		DidWeGetOutpost = true
+	end
+end
+
+local function EnemyTier2Down()
 	if not IsEnemyTier2Down then
-		if GetTower(GetOpposingTeam(), TOWER_TOP_2) == nil
-		or GetTower(GetOpposingTeam(), TOWER_MID_2) == nil
-		or GetTower(GetOpposingTeam(), TOWER_BOT_2) == nil
-		then
-			IsEnemyTier2Down = true
+		for _, t in ipairs({ TOWER_TOP_2, TOWER_MID_2, TOWER_BOT_2 }) do
+			local tower = GetTower(GetOpposingTeam(), t)
+			if tower == nil or not tower:IsAlive() then IsEnemyTier2Down = true break end
 		end
 	end
+	return IsEnemyTier2Down
+end
 
-	if not IsEnemyTier2Down then return 0 end
+-- remember channels that ended without the outpost becoming ours
+local function TrackOutpostChannel()
+	if bot:IsChanneling() and ClosestOutpost ~= nil and GetUnitToUnitDistance(bot, ClosestOutpost) < 450 then
+		if fOutpostChannelSince == nil then
+			fOutpostChannelSince = DotaTime()
+			hOutpostChanneled = ClosestOutpost
+		end
+		return
+	end
+	if fOutpostChannelSince ~= nil then
+		local h = hOutpostChanneled
+		fOutpostChannelSince = nil
+		hOutpostChanneled = nil
+		if h ~= nil and not h:IsNull() and h:GetTeam() ~= GetTeam() then
+			local key = OutpostKey(h)
+			if key ~= nil then
+				local f = tOutpostFail[key] or { n = 0, untilT = 0 }
+				f.n = f.n + 1
+				if f.n >= 3 then
+					f.n = 0
+					f.untilT = DotaTime() + 90
+					if IsDebug then log('[OUTPOST] %s gives up on an outpost for 90 s (capture keeps failing)', botName) end
+				end
+				tOutpostFail[key] = f
+			end
+		end
+	end
+end
+
+function ConsiderOutpostCapture()
+	if DotaTime() < 0 or botName == 'npc_dota_hero_invoker' then return 0 end
+	TrackOutpostChannel()
+	ScanOutposts()
+	if #Outposts == 0 then return 0 end
 
 	if Fu.Utils.IsTeamPushingSecondTierOrHighGround(bot) then return 0 end
 	if Fu.GetEnemiesAroundAncient(bot, 3200) > 0 then return 0 end
 	if Fu.Utils.CountEnemyHeroesOnHighGround(GetTeam()) >= 2 then return 0 end
 
-	if not DidWeGetOutpost then
-		if botName == 'npc_dota_hero_invoker' then return 0 end
-		for _, unit in pairs(GetUnitList(UNIT_LIST_ALL)) do
-			if unit:GetUnitName() == '#DOTA_OutpostName_North'
-			or unit:GetUnitName() == '#DOTA_OutpostName_South'
-			then
-				table.insert(Outposts, unit)
-			end
-		end
-		DidWeGetOutpost = true
-	end
+	if hAbilityCapture == nil then hAbilityCapture = bot:GetAbilityByName('ability_capture') end
 
 	ClosestOutpost, ClosestOutpostDist = GetClosestOutpost()
-	if ClosestOutpost ~= nil and ClosestOutpostDist < 3000
+	if ClosestOutpost ~= nil and ClosestOutpostDist < OUTPOST_RANGE
 	and not IsEnemyCloserToOutpostLoc(ClosestOutpost:GetLocation(), ClosestOutpostDist)
 	and IsSuitableToCaptureOutpost()
 	then
@@ -2296,7 +2356,8 @@ function ConsiderOutpostCapture()
 				return 0
 			end
 		end
-		return RemapValClamped(GetUnitToUnitDistance(bot, ClosestOutpost), 3000, 0, BOT_ACTION_DESIRE_VERYLOW, BOT_ACTION_DESIRE_HIGH)
+		-- low-ish value since 7.33 (no XP, no vision): a TP point. Close ones beat farming / laning.
+		return RemapValClamped(GetUnitToUnitDistance(bot, ClosestOutpost), OUTPOST_RANGE, 300, 0.35, 0.58)
 	end
 
 	return 0
@@ -2305,15 +2366,25 @@ end
 function GetClosestOutpost()
 	local closest = nil
 	local dist = 10000
-	for i = 1, 2 do
-		if Outposts[i] ~= nil
-		and Outposts[i]:GetTeam() ~= GetTeam()
-		and GetUnitToUnitDistance(bot, Outposts[i]) < dist
-		and not Outposts[i]:IsNull()
-		and not Outposts[i]:IsInvulnerable()
+	local bT2Down = EnemyTier2Down()
+	local vOurFountain = Fu.GetTeamFountain()
+	local vEnemyFountain = Fu.GetEnemyFountain()
+	for _, h in ipairs(Outposts) do
+		if h ~= nil and not h:IsNull() and h:GetTeam() ~= GetTeam()
+		and not h:HasModifier('modifier_watch_tower_invulnerable_temporary') -- just captured
 		then
-			closest = Outposts[i]
-			dist = GetUnitToUnitDistance(bot, Outposts[i])
+			local loc = h:GetLocation()
+			local key = OutpostKey(h)
+			local f = key and tOutpostFail[key]
+			local bOurSide = loc ~= nil
+				and Fu.GetDistance(loc, vOurFountain) < Fu.GetDistance(loc, vEnemyFountain)
+			if loc ~= nil and (bOurSide or bT2Down) and (f == nil or DotaTime() >= f.untilT) then
+				local d = GetUnitToUnitDistance(bot, h)
+				if d < dist then
+					closest = h
+					dist = d
+				end
+			end
 		end
 	end
 	return closest, dist

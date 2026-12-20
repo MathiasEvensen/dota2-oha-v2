@@ -35,3 +35,15 @@ Bots named `*.OHA2` = v2 is running.
 Lighter alternative (equal bonuses for everyone): `sv_cheats 1; script_reload_code bots/buff/buff`
 
 Default difficulty and voting can be changed in `bots/customize/general.lua` → `Customize.Fretbots`.
+
+## Bot scaling
+
+Set `Customize.Scaling` in `bots/customize/general.lua`:
+
+| Value | Bots in the late game |
+|---|---|
+| `'current'` (default) | Keep their FretBots bonuses unless they're ahead in both buildings and net worth. Cores keep farming longer. |
+| `'previous'` | OHA v2 before the late-game fix. Bonuses stop once they've destroyed enough of your towers, so they can fall off late. |
+| `'original'` | Upstream Open Hyper AI scaling. Same bonuses on every difficulty vote, no v2 limits. |
+
+Details: [README_V2.md](../README_V2.md) → FretBots.

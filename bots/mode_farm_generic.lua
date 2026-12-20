@@ -185,8 +185,15 @@ function GetDesire()
 	-- v2: after the group-up minute farming should not outbid objectives (push max is 0.525)
 	local nGroupMin = ((Customize.TeamPlay or {}).Group_Up_Minute or 22) * (Fu.IsModeTurbo() and 0.6 or 1)
 	if res > 0 and DotaTime() > nGroupMin * 60 then
-		-- (was 0.9 -> 0.7: cores stopped farming enough and fell off late)
-		local nLate = RemapValClamped(DotaTime(), nGroupMin * 60, (nGroupMin + 15) * 60, 0.95, 0.8)
+		-- (was 0.9 -> 0.7: cores stopped farming enough and fell off late; Customize.Scaling = 'previous' keeps that,
+		-- 'original' has no taper at all like upstream)
+		local sScaling = type(Customize.Scaling) == 'string' and string.lower(Customize.Scaling) or 'current'
+		local nLate = 1
+		if sScaling == 'previous' then
+			nLate = RemapValClamped(DotaTime(), nGroupMin * 60, (nGroupMin + 15) * 60, 0.9, 0.7)
+		elseif sScaling ~= 'original' then
+			nLate = RemapValClamped(DotaTime(), nGroupMin * 60, (nGroupMin + 15) * 60, 0.95, 0.8)
+		end
 		res = res * nLate
 	end
 

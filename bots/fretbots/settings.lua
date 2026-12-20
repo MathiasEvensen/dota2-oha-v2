@@ -158,13 +158,25 @@ local function V2Base()
 	return Settings._v2Base
 end
 
+-- Customize.Scaling: 'current' (default), 'previous' (v2 before the late-game fix) or 'original' (upstream OHA,
+-- none of the v2 low-difficulty limits, uncapped mana regen, building-only throttle)
+local SCALING_PRESETS = { current = true, previous = true, original = true }
+function Settings:GetScalingPreset()
+	local s = Customize and Customize.Scaling
+	if type(s) == 'string' and SCALING_PRESETS[string.lower(s)] then return string.lower(s) end
+	return 'current'
+end
+
 function Settings:ApplyDifficultyProfile(difficulty)
 	local base = V2Base()
+	local preset = Settings:GetScalingPreset()
+	Settings.scalingPreset = preset
 	local f = math.max(0.1, math.min(1, (difficulty or 0) / 5))
+	if preset == 'original' then f = 1 end -- upstream: same bonuses on every difficulty vote
 	Settings.lowDifficultyFactor = f
 
-	-- catch-up clamps grow per minute: give them ~15% more room (never above the original tuning)
-	local fGrowth = math.min(1, f * 1.15)
+	-- catch-up clamps grow per minute: 'current' gives them ~15% more room (never above the original tuning)
+	local fGrowth = (preset == 'current') and math.min(1, f * 1.15) or f
 	Settings.gpm.perMinuteScale = base.gpmPerMinuteScale * fGrowth
 	Settings.xpm.perMinuteScale = base.xpmPerMinuteScale * fGrowth
 
@@ -192,7 +204,7 @@ function Settings:ApplyDifficultyProfile(difficulty)
 		end
 	end
 
-	local msg = string.format('[OHA v2] Difficulty %.1f profile: bonus factor %.2f', difficulty or 0, f)
+	local msg = string.format('[OHA v2] Difficulty %.1f profile: bonus factor %.2f, scaling %s', difficulty or 0, f, preset)
 	Debug:Print(msg)
 	print(msg)
 end
@@ -203,6 +215,10 @@ function Settings:GetLateGameTaper()
 	local f = Settings.lowDifficultyFactor or 1
 	if f >= 1 then return 1 end
 	local minutes = Utilities:GetTime() / 60
+	if Settings.scalingPreset == 'previous' then
+		local t = math.max(0, math.min(1, (minutes - 25) / 20))
+		return 1 - (1 - f) * t * 0.6
+	end
 	local t = math.max(0, math.min(1, (minutes - 30) / 20))
 	return 1 - (1 - f) * t * 0.4
 end

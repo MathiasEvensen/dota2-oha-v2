@@ -87,6 +87,26 @@ function GameState:GetThrottle()
 	elseif throttle > 1 then
 		throttle = 1
 	end
+	-- OHA v2: the building lead alone used to cut every bonus to zero for the rest of the game (all T1 + T2
+	-- + one high ground lane = 18 of 20 points), even when the humans had long caught up in farm. The bots
+	-- then fell off a cliff late. Only throttle while the bots are also ahead in net worth: full bonuses up
+	-- to a 5% net worth lead, none from a 30% lead.
+	-- (Customize.Scaling = 'previous' / 'original': buildings only, like before)
+	local bNetWorthAware = Settings == nil or Settings.scalingPreset == nil or Settings.scalingPreset == 'current'
+	local okNW, nBot, nHuman = false, nil, nil
+	if bNetWorthAware then
+		okNW, nBot, nHuman = pcall(function()
+			local humanTeam = (BotTeam == RADIANT) and DIRE or RADIANT
+			return DataTables:GetTeamNetWorth(BotTeam), DataTables:GetTeamNetWorth(humanTeam)
+		end)
+	end
+	if okNW and nHuman ~= nil and nHuman > 0 then
+		local ratio = nBot / nHuman
+		local netWorthThrottle = 1 - (ratio - 1.05) / 0.25
+		if netWorthThrottle < 0 then netWorthThrottle = 0 elseif netWorthThrottle > 1 then netWorthThrottle = 1 end
+		if netWorthThrottle > throttle then throttle = netWorthThrottle end
+	end
+	if throttle >= 1 then return nil end
 	return throttle, BotTeam
 end
 

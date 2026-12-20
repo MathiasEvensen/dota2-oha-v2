@@ -142,6 +142,12 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
 * A bot close to a Watcher that isn't ours, with no enemies around, channels it (supports from further away). Watchers near
   enemy towers are skipped.
 * Fixed: a bot in Valve's watcher mode far from the Tormentor teleported toward the Tormentor.
+* **Outposts** (`mode_outpost_generic.lua`): bots hardly ever took them either. The capture code looked for the
+  outposts only once, skipped every outpost because `IsInvulnerable()` is always true for them (they are captured,
+  not attacked), and only ever started after an enemy T2 was down. Now: an outpost on our half that the enemy holds
+  is taken back any time, the enemy's one once one of their T2 towers is down (the game's rule since 7.27). Bots
+  within 3500 go for it (desire 0.35-0.58: since 7.33 an outpost is only a TP point). Three failed channels put the
+  outpost on a 90 s cooldown.
 
 ### Stuck bots
 * Every `Action_Move*` call now records the bot's destination. If a bot keeps trying to reach a far point but hardly moves
@@ -170,6 +176,16 @@ On low votes, several bonuses grew with game time no matter which difficulty you
 * The GPM/XPM catch-up clamp grows `min(1, 1.15f)` times as fast. After minute 30, per-minute gold and XP catch-up shrinks by up to 32% on
   difficulty 1 (over 20 minutes). The first version tapered from minute 25 by up to 48%, and bots hit a wall late.
 * Neutral item timings are pulled toward the real game timings.
+* **Throttle (all difficulties):** FretBots cuts every bot bonus (per-minute gold/XP and death awards) once the bots lead
+  on destroyed buildings: from 10 points down to nothing at 20 (T1 = 1, T2 = 2, T3 = 3, barracks 2 + 4, T4 = 5).
+  All T1s and T2s plus one high ground lane is already 18, and the lead only shrinks when the humans destroy bot
+  buildings, so the bots lost their bonuses for the rest of the game and fell off a cliff late. v2 only throttles
+  while the bots are also ahead in net worth: full bonuses up to a 5% team net worth lead, nothing from a 30% lead
+  (the larger of the building and net-worth values is used).
+* **`Customize.Scaling`** in `bots/customize/general.lua` picks the scaling: `'current'` (default, as described here),
+  `'previous'` (v2 before the late-game fix: building-only throttle, taper from 25 min by up to 60%, late farm desire
+  90% -> 70%) or `'original'` (upstream Open Hyper AI: no low-difficulty limits, uncapped mana regen growth,
+  building-only throttle, no late farm taper).
 * Fixed a bug where dynamic difficulty read an undefined global `victim` and threw an error on every bot death. Because of that,
   death bonuses never ran.
 * The "levels" award now uses the 7.42 XP-per-level table (66 600 XP to reach level 30). The old table was out of date.

@@ -421,7 +421,14 @@ function AwardBonus:GetPerMinuteBonus(bot, gpm, xpm)
 		else
 			perMinute = (0.2 + Settings.difficultyScale * 0.5) * 0.5
 		end
-		local cap = (f < 1) and ((2 + 6 * f) * 1.15) or 25
+		local cap
+		if Settings.scalingPreset == 'original' then
+			cap = math.huge -- upstream: grows for the whole game
+		elseif Settings.scalingPreset == 'previous' then
+			cap = (f < 1) and (2 + 6 * f) or 25
+		else
+			cap = (f < 1) and ((2 + 6 * f) * 1.15) or 25
+		end
 		bot:SetBaseManaRegen(math.min(cap, perMinute * f * Utilities:GetAbsoluteTime() / 60))
 	end
 

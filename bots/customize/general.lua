@@ -136,6 +136,15 @@ Customize.Fretbots = {
     Player_Death_Sound = true,
 }
 
+-- [OHA v2] How the bots scale over the game (FretBots bonuses + how long cores keep farming late):
+--   'current'  = default. Bonuses only stop when the bots are ahead in buildings AND net worth; low difficulty
+--                votes taper the late catch-up gold/XP from 30 min by up to 40%; late farm desire 95% -> 80%.
+--   'previous' = OHA v2 before the late-game fix: bonuses stop on the building lead alone (all T1/T2 + one
+--                high ground lane is enough), taper from 25 min by up to 60%, late farm desire 90% -> 70%.
+--   'original' = upstream Open Hyper AI: same bonuses on every difficulty vote (no low-difficulty limits),
+--                mana regen grows without a cap, building-only throttle, no late farm taper.
+Customize.Scaling = 'current'
+
 -- Make bots think less, 0: fully think through, 1 to 10: think less and less frequently.
 -- Bots can become slow or dumb in reaction and decision making if you set this value to a higher number.
 -- When doing Local Host, you can potentially improve PC performance (FPS) by setting this to 1 to 10, which sacrifices some bot IQ/performance.
