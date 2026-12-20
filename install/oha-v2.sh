@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Open Hyper AI v2 - installer for Linux / macOS
 #
-#   ./oha-v2.sh install [--copy]   install v2 into <dota>/game/dota/scripts/vscripts/bots
+#   ./oha-v2.sh install [--copy]   get the latest version from GitHub, then install v2 into
+#                                  <dota>/game/dota/scripts/vscripts/bots
+#   ./oha-v2.sh update             get the latest version from GitHub (+ sync a --copy install)
 #   ./oha-v2.sh sync               re-copy the repo into vscripts/bots (only for --copy installs)
 #   ./oha-v2.sh uninstall          remove v2 and restore whatever was there before
 #   ./oha-v2.sh status             show what is currently installed (+ update check)
@@ -11,6 +13,14 @@
 #   --dota "<path to 'dota 2 beta'>"   skip auto detection (or set DOTA_PATH)
 #   --copy                             copy the files instead of symlinking (use this for Flatpak/Snap
 #                                      Steam, which cannot see files outside its sandbox)
+#   --no-update                        install the files that are here, don't ask GitHub (or OHA_NO_UPDATE=1)
+#
+# Getting the latest version (install / update):
+#   * git clone: fast-forwards to GitHub's main. Your edits in bots/customize are kept (stashed around the
+#     update). Other local changes, another branch or commits that are not on GitHub: nothing is touched.
+#   * zip download: downloads GitHub's latest archive and swaps the folders. Customize files you edited are
+#     kept; the new version of such a file is saved next to it as <name>.new.
+#   * offline / GitHub unreachable: installs what is here.
 #
 # What it does:
 #   * The current vscripts/bots (e.g. the workshop OHA copy made by quick-install-oha) is MOVED to
@@ -50,25 +60,28 @@ GITHUB_REPO="MathiasEvensen/dota2-oha-v2"
 GITHUB_BRANCH="main"
 BUILD_REL="funclib/systems/build.lua"   # relative to bots/
 # overridable for tests
+GITHUB_TARBALL_URL="${OHA_GITHUB_TARBALL_URL:-https://github.com/$GITHUB_REPO/archive/refs/heads/$GITHUB_BRANCH.tar.gz}"
 GITHUB_GIT_URL="${OHA_GITHUB_GIT_URL:-https://github.com/$GITHUB_REPO.git}"
 GITHUB_RAW_URL="${OHA_GITHUB_RAW_URL:-https://raw.githubusercontent.com/$GITHUB_REPO/$GITHUB_BRANCH/bots/$BUILD_REL}"
 
 DOTA_PATH="${DOTA_PATH:-}"
 MODE="link"
+NO_UPDATE="${OHA_NO_UPDATE:-}"
 CMD="${1:-}"
 [ $# -gt 0 ] && shift
 while [ $# -gt 0 ]; do
   case "$1" in
     --dota) [ $# -ge 2 ] || die "--dota needs a path"; DOTA_PATH="$2"; shift 2 ;;
     --copy) MODE="copy"; shift ;;
+    --no-update) NO_UPDATE=1; shift ;;
     -h|--help) CMD="help"; shift ;;
     *) die "unknown option: $1" ;;
   esac
 done
 
 case "$CMD" in
-  install|uninstall|status|sync|check) ;;
-  *) echo "usage: $0 install [--copy] | sync | uninstall | status | check   [--dota <path>]"; exit 2 ;;
+  install|uninstall|status|sync|check|update) ;;
+  *) echo "usage: $0 install [--copy] [--no-update] | update | sync | uninstall | status | check   [--dota <path>]"; exit 2 ;;
 esac
 
 if [ "$(id -u)" -eq 0 ] && [ -z "${OHA_ALLOW_ROOT:-}" ]; then
@@ -108,8 +121,8 @@ EOF
   die "Dota 2 not found. Pass --dota \"/path/to/steamapps/common/dota 2 beta\""
 }
 
-if [ "$CMD" = "check" ]; then
-  DOTA="$(find_dota 2>/dev/null)" || DOTA=""   # check works without Dota, it only reads the repo
+if [ "$CMD" = "check" ] || [ "$CMD" = "update" ]; then
+  DOTA="$(find_dota 2>/dev/null)" || DOTA=""   # check / update work without Dota, they only touch the repo
 else
   DOTA="$(find_dota)"
 fi
@@ -200,12 +213,144 @@ do_check() {
     if [ -n "$commits" ]; then echo "  Newer commits on GitHub that you don't have:"; echo "$commits"; fi
   fi
   # the build number can match while commits are still missing (e.g. installer-only changes)
-  if [ -n "$git_ok" ] && [ -n "$commits" ]; then
-    echo "  To update:  git -C \"$REPO_DIR\" pull"
-    if [ -n "$DOTA" ] && is_our_copy; then echo "              $0 sync"; fi
-  elif [ -z "$lb" ] || [ "$rb" -gt "$lb" ]; then
-    echo "  To update:  download https://github.com/$GITHUB_REPO and replace this folder ($REPO_DIR)"
+  if { [ -n "$git_ok" ] && [ -n "$commits" ]; } || [ -z "$lb" ] || [ "$rb" -gt "$lb" ]; then
+    echo "  To update:  $0 update"
   fi
+}
+
+# ---------------------------------------------------------------------------------------------------
+# Getting the latest version from GitHub. Never fatal: if anything goes wrong the files that are here
+# stay as they are and install carries on with them.
+# ---------------------------------------------------------------------------------------------------
+UPDATED=""
+G() { git -C "$REPO_DIR" -c user.name=oha-v2 -c user.email=oha-v2@localhost -c core.hooksPath= "$@"; }
+
+update_git() {
+  local branch dirty other stashed="" commits
+  branch="$(G symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+  if [ "$branch" != "$GITHUB_BRANCH" ]; then
+    warn "the repo is on branch '${branch:-(detached)}', not '$GITHUB_BRANCH' - not updating"; return 0
+  fi
+  if ! G fetch --quiet "$GITHUB_GIT_URL" "$GITHUB_BRANCH" 2>/dev/null; then
+    warn "could not reach GitHub ($GITHUB_REPO) - using the version that is here"; return 0
+  fi
+  if G merge-base --is-ancestor FETCH_HEAD HEAD 2>/dev/null; then info "Already up to date."; return 0; fi
+  if ! G merge-base --is-ancestor HEAD FETCH_HEAD 2>/dev/null; then
+    warn "this clone has commits that are not on GitHub - not updating (merge by hand: git -C \"$REPO_DIR\" pull)"
+    return 0
+  fi
+  dirty="$(G status --porcelain --untracked-files=no)"
+  other="$(printf '%s\n' "$dirty" | grep -v '^...bots/customize/' | grep -v '^$' || true)"
+  if [ -n "$other" ]; then
+    warn "local changes outside bots/customize - not updating:"
+    printf '%s\n' "$other" | sed 's/^/      /' >&2
+    return 0
+  fi
+  if [ -n "$dirty" ]; then
+    if ! G stash push --quiet -m "oha-v2 update: your bots/customize changes" -- bots/customize >/dev/null 2>&1; then
+      warn "could not set your bots/customize changes aside - not updating"; return 0
+    fi
+    stashed=1
+  fi
+  commits="$(G log --no-merges --format='    %h %s' -n 20 HEAD..FETCH_HEAD 2>/dev/null || true)"
+  if G merge --ff-only --quiet FETCH_HEAD >/dev/null 2>&1; then
+    UPDATED=1
+    info "Updated. New commits:"
+    if [ -n "$commits" ]; then echo "$commits"; fi
+  else
+    warn "the update failed - using the version that is here"
+  fi
+  if [ -n "$stashed" ]; then
+    if G stash pop --quiet >/dev/null 2>&1; then
+      info "Kept your changes in bots/customize."
+    else
+      # conflicting edits: never leave conflict markers in a Lua file the game loads
+      G checkout --quiet HEAD -- bots/customize >/dev/null 2>&1 || true
+      G reset --quiet >/dev/null 2>&1 || true
+      warn "your bots/customize changes clash with the update. The new files are in place; your version is"
+      warn "kept in the git stash (git -C \"$REPO_DIR\" stash show -p). Re-apply your settings by hand."
+    fi
+  fi
+}
+
+# keep customize files the user edited (compared with the pristine copy saved at the last download)
+keep_customize() {
+  local new="$1" orig="$REPO_DIR/.oha-v2-customize-orig" f mine theirs kept=""
+  [ -d "$V2_BOTS/customize" ] || return 0
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    mine="$V2_BOTS/customize/$f"
+    theirs="$new/bots/customize/$f"
+    if [ -f "$theirs" ] && cmp -s "$mine" "$theirs"; then continue; fi    # same as the new version
+    if [ -f "$orig/$f" ] && cmp -s "$mine" "$orig/$f"; then continue; fi # not edited: take the new version
+    mkdir -p "$(dirname "$theirs")"
+    if [ -f "$theirs" ]; then cp -p "$theirs" "$theirs.new"; fi
+    cp -p "$mine" "$theirs"
+    kept="$kept $f"
+  done <<EOF
+$(cd "$V2_BOTS/customize" && find . -type f ! -name '*.new' | sed 's|^\./||')
+EOF
+  if [ -n "$kept" ]; then
+    info "Kept your edited customize files:$kept"
+    info "(the new versions are next to them as *.new - compare them for new options)"
+  fi
+}
+
+update_download() {
+  local tmp url="$GITHUB_TARBALL_URL" found new lb rb name moved=""
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/oha-v2-update.XXXXXX")" || { warn "no temp folder - not updating"; return 0; }
+  if command -v curl >/dev/null 2>&1; then curl -fsSL --max-time 300 -o "$tmp/src.tar.gz" "$url" 2>/dev/null
+  elif command -v wget >/dev/null 2>&1; then wget -q --timeout=300 -O "$tmp/src.tar.gz" "$url" 2>/dev/null
+  else false; fi || {
+    warn "could not download the latest version - using the version that is here"; rm -rf "$tmp"; return 0; }
+  mkdir "$tmp/x"
+  (cd "$tmp/x" && tar xzf ../src.tar.gz) 2>/dev/null || { warn "the download is broken - not updating"; rm -rf "$tmp"; return 0; }
+  found="$(find "$tmp/x" -mindepth 3 -maxdepth 3 -type f -path '*/bots/bot_generic.lua' | head -n 1)"
+  [ -n "$found" ] || { warn "the download has no bots folder - not updating"; rm -rf "$tmp"; return 0; }
+  new="$(dirname "$(dirname "$found")")"
+  lb="$(read_build < "$V2_BOTS/$BUILD_REL" 2>/dev/null || true)"
+  rb="$(read_build < "$new/bots/$BUILD_REL" 2>/dev/null || true)"
+  if [ -n "$lb" ] && [ -n "$rb" ] && [ "$rb" -le "$lb" ]; then
+    info "Already up to date (build $lb)."; rm -rf "$tmp"; return 0
+  fi
+  # pristine customize files of the new version, to recognise your edits at the next update
+  mkdir -p "$tmp/orig"
+  (cd "$new/bots/customize" 2>/dev/null && tar cf - .) | (cd "$tmp/orig" && tar xf -) 2>/dev/null || true
+  keep_customize "$new"
+
+  # swap every top-level entry of the download in. Renaming (instead of overwriting) means this running
+  # script keeps reading its old file.
+  for name in $(cd "$new" && ls -A); do
+    if [ -e "$REPO_DIR/$name" ] || [ -L "$REPO_DIR/$name" ]; then
+      rm -rf -- "$REPO_DIR/.oha-old-$name"
+      if ! mv -- "$REPO_DIR/$name" "$REPO_DIR/.oha-old-$name"; then warn "could not replace $name"; continue; fi
+      moved="$moved $name"
+    fi
+    if ! mv -- "$new/$name" "$REPO_DIR/$name"; then
+      warn "could not move the new $name in place - keeping the old one"
+      if [ -e "$REPO_DIR/.oha-old-$name" ]; then mv -- "$REPO_DIR/.oha-old-$name" "$REPO_DIR/$name"; fi
+    fi
+  done
+  for name in $moved; do rm -rf -- "$REPO_DIR/.oha-old-$name"; done
+  rm -rf -- "$REPO_DIR/.oha-v2-customize-orig"
+  mv -- "$tmp/orig" "$REPO_DIR/.oha-v2-customize-orig" 2>/dev/null || true
+  rm -rf "$tmp"
+  UPDATED=1
+  info "Updated to build ${rb:-?} ($(read_date < "$V2_BOTS/$BUILD_REL" 2>/dev/null || echo '?'))."
+}
+
+do_update() {
+  local before after
+  before="$(read_build < "$V2_BOTS/$BUILD_REL" 2>/dev/null || true)"
+  echo "Getting the latest OHA v2 from GitHub ($GITHUB_REPO, $GITHUB_BRANCH)"
+  if command -v git >/dev/null 2>&1 && git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    update_git
+  else
+    update_download
+  fi
+  after="$(read_build < "$V2_BOTS/$BUILD_REL" 2>/dev/null || true)"
+  if [ -n "$UPDATED" ] && [ "${before:-}" != "${after:-}" ]; then info "Bot scripts: build ${before:-?} -> ${after:-?}"; fi
+  if [ -n "$UPDATED" ] && [ -n "$DOTA" ] && is_our_copy; then do_sync; fi
 }
 
 copy_bots() {
@@ -254,6 +399,12 @@ do_install() {
     copy_bots
   else
     ln -s "$V2_BOTS" "$TARGET"
+  fi
+  # zip download: remember the customize files as they came, so a later update can tell your edits apart
+  if ! git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1 && [ ! -d "$REPO_DIR/.oha-v2-customize-orig" ] \
+     && [ -d "$V2_BOTS/customize" ]; then
+    mkdir -p "$REPO_DIR/.oha-v2-customize-orig"
+    (cd "$V2_BOTS/customize" && tar cf - .) | (cd "$REPO_DIR/.oha-v2-customize-orig" && tar xf -) 2>/dev/null || true
   fi
   {
     echo "installed=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -317,7 +468,20 @@ do_uninstall() {
 }
 
 case "$CMD" in
-  install) do_install ;;
+  install)
+    if [ -z "$NO_UPDATE" ]; then
+      do_update
+      echo ""
+      # the installer itself may have changed: let the new one do the actual install
+      if [ -n "$UPDATED" ] && [ -f "$REPO_DIR/install/oha-v2.sh" ]; then
+        set -- install --no-update
+        [ "$MODE" = "copy" ] && set -- "$@" --copy
+        [ -n "$DOTA_PATH" ] && set -- "$@" --dota "$DOTA_PATH"
+        exec "${BASH:-bash}" "$REPO_DIR/install/oha-v2.sh" "$@"
+      fi
+    fi
+    do_install ;;
+  update) do_update ;;
   sync) do_sync ;;
   uninstall) do_uninstall ;;
   status) do_status ;;

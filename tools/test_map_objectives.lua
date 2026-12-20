@@ -19,7 +19,7 @@ TOWER_TOP_1, TOWER_MID_1, TOWER_BOT_1, TOWER_TOP_2, TOWER_MID_2, TOWER_BOT_2 = 0
 -- minimal Vector
 local VMT = {}
 VMT.__index = VMT
-local function Vector(x, y) return setmetatable({ x = x, y = y }, VMT) end
+function Vector(x, y) return setmetatable({ x = x, y = y }, VMT) end
 VMT.__add = function(a, b) return Vector(a.x + b.x, a.y + b.y) end
 VMT.__sub = function(a, b) return Vector(a.x - b.x, a.y - b.y) end
 VMT.__mul = function(a, k) return Vector(a.x * k, a.y * k) end
@@ -63,11 +63,12 @@ function Unit:Action_MoveToLocation(v) self.order = { 'move', v } end
 function Unit:Action_UseAbilityOnEntity(a, t) self.order = { 'cast', t } end
 function GetUnitToLocationDistance(u, v) return D(u.loc, v) end
 
-local shrineOur = New({ name = 'npc_dota_xp_fountain', loc = Vector(-2000, -3000) })
-local shrineTheirs = New({ name = 'npc_dota_xp_fountain', loc = Vector(2000, 3000) })
+-- the real 7.42 spots (also known to the module without seeing the units)
+local shrineOur = New({ name = 'npc_dota_xp_fountain', loc = Vector(-8088, 768) })
+local shrineTheirs = New({ name = 'npc_dota_xp_fountain', loc = Vector(8167, -1142) })
 local lantern = New({ name = 'npc_dota_lantern', loc = Vector(-4000, -1000), team = 4 })
-local support = New({ id = 1, pos = 5, loc = Vector(-3000, -4000) })
-local carry = New({ id = 2, pos = 1, loc = Vector(-2500, -3500) })
+local support = New({ id = 1, pos = 5, loc = Vector(-7000, -200) })
+local carry = New({ id = 2, pos = 1, loc = Vector(-7500, 300) })
 local all = { shrineOur, shrineTheirs, lantern, support, carry }
 function GetUnitList(t)
 	if t == UNIT_LIST_ALL then return all end
@@ -79,6 +80,9 @@ local M = dofile('bots/funclib/systems/map_objectives.lua')
 local fails = 0
 local function check(cond, msg) if not cond then fails = fails + 1; print('FAIL: ' .. msg) else print('ok:   ' .. msg) end end
 
+-- shrines in the fog: not in the unit list, the module still knows where they are
+local allSaved = all
+all = { lantern, support, carry }
 now = 300
 check(M.GetDesire(support) == 0, 'no shrine before 7:00 (lantern too far)')
 now = 421
@@ -86,6 +90,7 @@ local dSup = M.GetDesire(support)
 local dCarry = M.GetDesire(carry)
 check(dSup > 0.5, 'support goes for our shrine at 7:00 (' .. dSup .. ')')
 check(dCarry == 0, 'only one bot goes (carry stays)')
+all = allSaved
 check(M.Think(support) and support.order[1] == 'move', 'support walks to the shrine')
 check(D(support.order[2], shrineOur.loc) < 200, 'to the shrine on our side')
 -- arrives

@@ -20,7 +20,8 @@ Whatever was in `vscripts/bots` before (for example the copy or link made by `qu
 
 | | Linux / macOS | Windows |
 |---|---|---|
-| install | `install/install-oha-v2.sh` | double-click `install\install-oha-v2.bat` |
+| install (gets the latest version first) | `install/install-oha-v2.sh` | double-click `install\install-oha-v2.bat` |
+| update to the latest version | `install/oha-v2.sh update` | `powershell -ExecutionPolicy Bypass -File install\oha-v2.ps1 update` |
 | uninstall + restore old | `install/uninstall-oha-v2.sh` | double-click `install\uninstall-oha-v2.bat` |
 | status | `install/oha-v2.sh status` | `powershell -ExecutionPolicy Bypass -File install\oha-v2.ps1 status` |
 | check for updates | `install/oha-v2.sh check` | `powershell -ExecutionPolicy Bypass -File install\oha-v2.ps1 check` |
@@ -33,10 +34,16 @@ Whatever was in `vscripts/bots` before (for example the copy or link made by `qu
   stop without changing anything and tell you where your backup is.
 * The installer finds Steam on its own, including extra library folders and Flatpak or Snap Steam. To set the path yourself, pass
   `--dota "<…>/steamapps/common/dota 2 beta"` (or `-Dota` on Windows), or set the `DOTA_PATH` environment variable.
-* **Updates:** `check` (and `status`) compare your build with the one on GitHub
-  ([MathiasEvensen/dota2-oha-v2](https://github.com/MathiasEvensen/dota2-oha-v2), branch `main`). In a git clone they also list
-  the commits you don't have yet. To update, run `git pull`, plus `sync` for copy installs. `check` works without Dota installed.
-  Set `OHA_NO_UPDATE_CHECK=1` to stop `status` from going online.
+* **Updates:** `install` and `update` first get the newest version from GitHub
+  ([MathiasEvensen/dota2-oha-v2](https://github.com/MathiasEvensen/dota2-oha-v2), branch `main`), then re-sync a copy install.
+  In a git clone that is a fast-forward to `main`: edits in `bots/customize` are kept (stashed around the update; if they clash
+  with the update, the new files win and your version stays in `git stash`). Other local changes, another branch or commits that
+  aren't on GitHub leave everything as it is. A zip download is replaced with GitHub's latest archive: edited customize files
+  are kept and the new version is saved as `<name>.new` (the installer remembers the pristine files in `.oha-v2-customize-orig/`
+  to tell your edits apart). Offline it installs what is there. `--no-update` / `-NoUpdate` or `OHA_NO_UPDATE=1` skips it.
+  After updating, `install` re-runs the new installer for the actual install.
+* `check` (and `status`) only compare your build with GitHub's and list the commits you don't have yet; they change nothing.
+  `check` works without Dota installed. Set `OHA_NO_UPDATE_CHECK=1` to stop `status` from going online.
 * Every file and folder name is lowercase, and every `require` path matches. That means v2 runs on case-sensitive Linux without
   the lowercase "Linux patch" step the workshop installer needs.
 
@@ -142,6 +149,10 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
 * A bot close to a Watcher that isn't ours, with no enemies around, channels it (supports from further away). Watchers near
   enemy towers are skipped.
 * Fixed: a bot in Valve's watcher mode far from the Tormentor teleported toward the Tormentor.
+* **The real reason none of this ran:** the roam/outpost mode returned early on every think, because a helper returns `0`
+  when nothing applies and `0` counts as true in Lua. The outpost capture and the shrine/watcher code after it never ran.
+  Fixed. The positions of both shrines and all 10 watchers are also built in (taken from the 7.42 map file), because the
+  shrines sit at the map edges in the fog: bots no longer need to see a shrine to go there.
 * **Outposts** (`mode_outpost_generic.lua`): bots hardly ever took them either. The capture code looked for the
   outposts only once, skipped every outpost because `IsInvulnerable()` is always true for them (they are captured,
   not attacked), and only ever started after an enemy T2 was down. Now: an outpost on our half that the enemy holds
@@ -185,7 +196,8 @@ On low votes, several bonuses grew with game time no matter which difficulty you
 * **`Customize.Scaling`** in `bots/customize/general.lua` picks the scaling: `'current'` (default, as described here),
   `'previous'` (v2 before the late-game fix: building-only throttle, taper from 25 min by up to 60%, late farm desire
   90% -> 70%) or `'original'` (upstream Open Hyper AI: no low-difficulty limits, uncapped mana regen growth,
-  building-only throttle, no late farm taper).
+  building-only throttle, no late farm taper). Only the bonuses and late farming change: the humanizer (reaction and
+  decision time, fog / high ground vision, illusion guessing) works the same with every preset (`Customize.Humanize`).
 * Fixed a bug where dynamic difficulty read an undefined global `victim` and threw an error on every bot death. Because of that,
   death bonuses never ran.
 * The "levels" award now uses the 7.42 XP-per-level table (66 600 XP to reach level 30). The old table was out of date.
@@ -210,7 +222,8 @@ To turn it off, set `Customize.Check_For_Updates = false`.
 * The **Lua under `bots/` is the source of truth** in v2. `typescript/` is kept only for reference. Don't run
   `npm run build`, because it would overwrite v2's Lua changes.
 * `tools/check_lua.sh`: LuaJIT syntax check of every bot file.
-* `tools/test_installer.sh` / `tools/test_installer.ps1`: installer tests against fake Steam folders. The shell tests run under
+* `tools/test_installer.sh` / `tools/test_installer.ps1`: installer tests against fake Steam folders, including updating from
+  a fake GitHub (a local git repo, and a local tarball / zip for downloaded installs). The shell tests run under
   bash 5 and macOS's bash 3.2; the PowerShell tests run under pwsh 7, using symlinks because junctions only exist on Windows.
 * **Build stamp:** `bots/funclib/systems/build.lua` holds the build number that the update check compares. Enable the hook once per clone
   with `git config core.hooksPath tools/git-hooks`. After that, every commit that changes `bots/` gets the next build number

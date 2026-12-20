@@ -143,6 +143,8 @@ Customize.Fretbots = {
 --                high ground lane is enough), taper from 25 min by up to 60%, late farm desire 90% -> 70%.
 --   'original' = upstream Open Hyper AI: same bonuses on every difficulty vote (no low-difficulty limits),
 --                mana regen grows without a cap, building-only throttle, no late farm taper.
+-- This only changes the bonuses and late farming. Reaction times, decision time, fog / high ground vision and
+-- illusion guessing (Customize.Humanize below) apply with every preset.
 Customize.Scaling = 'current'
 
 -- Make bots think less, 0: fully think through, 1 to 10: think less and less frequently.

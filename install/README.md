@@ -4,13 +4,29 @@
 
 | | Linux / macOS | Windows |
 |---|---|---|
-| Install | `./install-oha-v2.sh` | double-click `install-oha-v2.bat` |
+| Install (gets the latest version first) | `./install-oha-v2.sh` | double-click `install-oha-v2.bat` |
+| Update to the latest version | `./oha-v2.sh update` | `powershell -ExecutionPolicy Bypass -File oha-v2.ps1 update` |
 | Uninstall (restores old script) | `./uninstall-oha-v2.sh` | double-click `uninstall-oha-v2.bat` |
 | Status | `./oha-v2.sh status` | `powershell -ExecutionPolicy Bypass -File oha-v2.ps1 status` |
-| Check for updates | `./oha-v2.sh check` | `powershell -ExecutionPolicy Bypass -File oha-v2.ps1 check` |
+| Check for updates (changes nothing) | `./oha-v2.sh check` | `powershell -ExecutionPolicy Bypass -File oha-v2.ps1 check` |
 
-To update: `git pull` in the repo (copy mode: then `sync`). With FretBots or Buff loaded, the game also says in chat when a
-newer version is on GitHub. To turn that off, set `Customize.Check_For_Updates = false`.
+Get the files with `git clone https://github.com/MathiasEvensen/dota2-oha-v2.git` or as a zip from GitHub
+(Code → Download ZIP), then run the installer from the `install` folder.
+
+**Updating.** `install` and `update` download the newest version from GitHub before anything else, so running the
+installer again is all it takes. A copy install (`--copy`) is re-synced automatically.
+- **git clone:** fast-forwards to GitHub's `main`. Your edits in `bots/customize` are kept. If you changed other
+  files, are on another branch, or have commits that aren't on GitHub, nothing is touched and you get a warning.
+- **zip download:** the folders are replaced with GitHub's latest. Customize files you edited are kept, and the
+  new version of such a file is saved next to it as `<name>.new`, so you can copy over new options.
+- **No internet:** it installs the version that is already there.
+- `--no-update` (Windows: `-NoUpdate`) installs the files as they are, without asking GitHub.
+
+Tip: a copy of `bots/customize/general.lua` placed at `<dota 2 beta>/game/dota/scripts/vscripts/game/customize_v2/general.lua`
+is used instead of the one in the repo and is never touched by an update.
+
+With FretBots or Buff loaded, the game also says in chat when a newer version is on GitHub. To turn that off, set
+`Customize.Check_For_Updates = false`.
 
 Don't use `sudo`. For Flatpak/Snap Steam, or a repo on a network drive, use copy mode:
 `./oha-v2.sh install --copy` (Windows: `oha-v2.ps1 install -Copy`). After editing the files, run `sync`.
@@ -45,5 +61,9 @@ Set `Customize.Scaling` in `bots/customize/general.lua`:
 | `'current'` (default) | Keep their FretBots bonuses unless they're ahead in both buildings and net worth. Cores keep farming longer. |
 | `'previous'` | OHA v2 before the late-game fix. Bonuses stop once they've destroyed enough of your towers, so they can fall off late. |
 | `'original'` | Upstream Open Hyper AI scaling. Same bonuses on every difficulty vote, no v2 limits. |
+
+This only changes the bonuses and how long cores keep farming. The human-like limits (reaction time, decision time
+before spells like hex, no seeing through fog or up cliffs, guessing the real Phantom Lancer) stay on with every value;
+they have their own switches in `Customize.Humanize`.
 
 Details: [README_V2.md](../README_V2.md) → FretBots.

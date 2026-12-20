@@ -192,7 +192,9 @@ function GetDesireHelper()
 
 	-- general items or conditions.
 	local generalRoaming = ConsiderGeneralRoamingInConditions()
-	if generalRoaming then
+	-- v2: it returns 0 (not nil) when nothing applies, and 0 is true in Lua: this used to return 0 right
+	-- here every time, so the outpost and wisdom shrine / watcher code below never ran
+	if generalRoaming and generalRoaming > 0 then
 		if generalRoaming > 0 and generalRoaming <= 1 then
 			_roamReason = 'general_condition'
 			return Clamp(generalRoaming, 0, 0.6)

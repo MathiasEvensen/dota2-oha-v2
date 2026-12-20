@@ -56,43 +56,67 @@ end
 
 local function KeyOf(loc) return math.floor(loc.x / 50)..','..math.floor(loc.y / 50) end
 
--- Find shrines / watchers. They are buildings, so once seen their handle and location stay usable.
+-- Positions from the map (maps/dota.vpk, entities/default_ents, 7.42). The shrines sit at the far west and
+-- east edge, usually in the fog, so bots must know where they are without seeing them: activating a shrine
+-- only needs standing next to it, no unit handle. Watchers need their handle for the channel; their known
+-- spots let a scan match them up as soon as a bot sees one.
+local KNOWN_SHRINES = {
+	Vector(-8088, 768, 39),
+	Vector(8167, -1142, 38),
+}
+local KNOWN_LANTERNS = {
+	Vector(7918, -1524, 21), Vector(-6464, 6656, 151), Vector(2718, -657, 256), Vector(-3484, 34, 256),
+	Vector(1032, -4260, 256), Vector(6528, -6592, 138), Vector(768, -7648, 128), Vector(-671, 7130, 128),
+	Vector(-1527, 3926, 256), Vector(-7808, 1056, 17),
+}
+
+local function NewEntry(kind, loc)
+	local e = { key = KeyOf(loc), kind = kind, loc = loc, takenWindow = 0, holdUntil = -1000, failUntil = -1000 }
+	e.ourSide = Dist(loc, Fu.GetTeamFountain()) < Dist(loc, Fu.GetEnemyFountain())
+	return e
+end
+
+-- the entry at (about) this spot, or a new one
+local function EntryAt(tbl, kind, loc)
+	for _, e in pairs(tbl) do
+		if Dist(e.loc, loc) < 300 then return e end
+	end
+	local e = NewEntry(kind, loc)
+	tbl[e.key] = e
+	return e
+end
+
+if not S.seeded then
+	S.seeded = true
+	for _, v in ipairs(KNOWN_SHRINES) do EntryAt(S.shrines, 'shrine', v) end
+	for _, v in ipairs(KNOWN_LANTERNS) do EntryAt(S.lanterns, 'lantern', v) end
+end
+
+-- Match the shrine / watcher units we can see with the entries (handles stay usable once seen).
 local function Scan()
 	local now = Now()
 	if now < S.nextScan then return end
 	S.scans = S.scans + 1
-	local nShrines, nLanterns = 0, 0
+	local nShrineUnits, nLanternUnits = 0, 0
 	for _, unit in pairs(GetUnitList(UNIT_LIST_ALL) or {}) do
 		local kind = KindOf(unit)
 		if kind ~= nil then
 			local okL, loc = pcall(unit.GetLocation, unit)
 			if okL and loc ~= nil then
-				local key = KeyOf(loc)
-				local tbl = (kind == 'shrine') and S.shrines or S.lanterns
-				local e = tbl[key]
-				if e == nil then
-					e = { key = key, kind = kind, loc = loc, takenWindow = 0, holdUntil = -1000, failUntil = -1000 }
-					local dOur = Dist(loc, Fu.GetTeamFountain())
-					local dEnemy = Dist(loc, Fu.GetEnemyFountain())
-					e.ourSide = dOur < dEnemy
-					tbl[key] = e
-				end
+				local e = EntryAt((kind == 'shrine') and S.shrines or S.lanterns, kind, loc)
 				e.unit = unit
+				e.loc = loc
 			end
 		end
 	end
-	for _ in pairs(S.shrines) do nShrines = nShrines + 1 end
-	for _ in pairs(S.lanterns) do nLanterns = nLanterns + 1 end
-	-- until we found everything look again soon, then rarely (handles can be re-created)
-	if nShrines >= 2 and nLanterns >= 4 then
-		S.nextScan = now + 60
-	else
-		S.nextScan = now + 10
-	end
-	if IsDebug and not S.loggedNames and S.scans >= 3 then
+	for _, e in pairs(S.shrines) do if e.unit ~= nil then nShrineUnits = nShrineUnits + 1 end end
+	for _, e in pairs(S.lanterns) do if e.unit ~= nil then nLanternUnits = nLanternUnits + 1 end end
+	-- watchers we haven't seen yet: look again soon (a bot walking past one makes it visible)
+	S.nextScan = now + ((nLanternUnits >= #KNOWN_LANTERNS) and 60 or 3)
+	if IsDebug and not S.loggedNames and S.scans >= 10 then
 		S.loggedNames = true
-		log('[OBJ] team %d found %d wisdom shrines, %d watchers', TEAM, nShrines, nLanterns)
-		if nShrines == 0 or nLanterns == 0 then
+		log('[OBJ] team %d sees %d wisdom shrine units, %d watcher units', TEAM, nShrineUnits, nLanternUnits)
+		if nShrineUnits == 0 or nLanternUnits == 0 then
 			-- help find the right names if Valve renames the units
 			local names = {}
 			for _, unit in pairs(GetUnitList(UNIT_LIST_ALL) or {}) do

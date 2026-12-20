@@ -1,6 +1,7 @@
 # Open Hyper AI v2 - installer for Windows (Windows PowerShell 5.1 or PowerShell 7+)
 #
-#   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 install [-Copy]
+#   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 install [-Copy] [-NoUpdate]
+#   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 update      (latest version from GitHub, re-syncs a -Copy install)
 #   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 sync
 #   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 uninstall
 #   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 status      (also checks GitHub for updates)
@@ -15,11 +16,18 @@
 #   -Copy copies the files instead (needed if the repo is on a network drive). Run 'sync' after edits.
 # * In the lobby pick "Local Dev Script". FretBots: sv_cheats 1; script_reload_code bots/fretbots
 # * uninstall removes v2 and restores the backup.
+# * install and update first get the latest version from GitHub (-NoUpdate or OHA_NO_UPDATE=1 to skip):
+#   - git clone: fast-forward to GitHub's main. Edits in bots\customize are kept (stashed around the update).
+#     Other local changes, another branch or commits that are not on GitHub: nothing is touched.
+#   - zip download: GitHub's latest zip replaces the folders. Customize files you edited are kept; the new
+#     version of such a file is saved next to it as <name>.new. The .bat files are not replaced while running.
+#   - offline: installs what is here.
 
 param(
-    [Parameter(Position = 0)][ValidateSet('install', 'uninstall', 'status', 'sync', 'check')][string]$Command = 'status',
+    [Parameter(Position = 0)][ValidateSet('install', 'uninstall', 'status', 'sync', 'check', 'update')][string]$Command = 'status',
     [string]$Dota = $env:DOTA_PATH,
-    [switch]$Copy
+    [switch]$Copy,
+    [switch]$NoUpdate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,6 +41,7 @@ $GitHubRepo = 'MathiasEvensen/dota2-oha-v2'
 $GitHubBranch = 'main'
 $BuildRel = 'funclib/systems/build.lua'   # relative to bots\
 # overridable for tests
+$GitHubZipUrl = if ($env:OHA_GITHUB_ZIP_URL) { $env:OHA_GITHUB_ZIP_URL } else { "https://github.com/$GitHubRepo/archive/refs/heads/$GitHubBranch.zip" }
 $GitHubGitUrl = if ($env:OHA_GITHUB_GIT_URL) { $env:OHA_GITHUB_GIT_URL } else { "https://github.com/$GitHubRepo.git" }
 $GitHubRawUrl = if ($env:OHA_GITHUB_RAW_URL) { $env:OHA_GITHUB_RAW_URL } else { "https://raw.githubusercontent.com/$GitHubRepo/$GitHubBranch/bots/$BuildRel" }
 
@@ -95,8 +104,8 @@ function Get-FullDir($path) {
     catch { return $null }
 }
 
-if ($Command -eq 'check') {
-    # check works without Dota, it only reads the repo
+if ($Command -eq 'check' -or $Command -eq 'update') {
+    # check / update work without Dota, they only touch the repo
     try { $DotaDir = Find-Dota } catch { $DotaDir = $null }
 } else { $DotaDir = Find-Dota }
 if (-not $DotaDir) { $DotaDir = '' }
@@ -218,12 +227,199 @@ function Invoke-UpdateCheck {
         else { Write-Host '  Bot scripts are up to date.' }
         if ($commits.Count -gt 0) { Write-Host "  Newer commits on GitHub that you don't have:"; $commits | ForEach-Object { Write-Host $_ } }
     }
-    if ($gitOk -and $commits.Count -gt 0) {
-        Write-Host "  To update:  git -C `"$RepoDir`" pull"
-        if ($DotaDir -and (Test-OurCopy)) { Write-Host '              oha-v2.ps1 sync' }
-    } elseif ($newer) {
-        Write-Host "  To update:  download https://github.com/$GitHubRepo and replace this folder ($RepoDir)"
+    if (($gitOk -and $commits.Count -gt 0) -or $newer) {
+        Write-Host '  To update:  oha-v2.ps1 update   (or run install-oha-v2.bat again)'
     }
+}
+
+function Sync-Copy {
+    Remove-Item -LiteralPath $Target -Recurse -Force
+    Copy-V2
+    Write-Host "  Copied $V2Bots -> $Target"
+}
+
+# ---------------------------------------------------------------------------------------------------
+# Getting the latest version from GitHub. Never fatal: if anything goes wrong the files that are here
+# stay as they are and install carries on with them. Each function returns $true if it changed files.
+# ---------------------------------------------------------------------------------------------------
+function Read-LocalBuild {
+    $p = Join-Path $V2Bots $BuildRel
+    if (Test-Path -LiteralPath $p) { return Read-Build ([System.IO.File]::ReadAllText($p)) }
+    return $null
+}
+
+$script:GitExit = 0
+function Invoke-G {
+    # git in the repo, with an identity for stash and without the repo's hooks
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try {
+        $out = & git -C $RepoDir -c user.name=oha-v2 -c user.email=oha-v2@localhost -c core.hooksPath= @args 2>$null
+        $script:GitExit = $LASTEXITCODE
+        return $out
+    } finally { $ErrorActionPreference = $prev }
+}
+
+function Update-Git {
+    $branch = (@(Invoke-G symbolic-ref --quiet --short HEAD) -join '').Trim()
+    if ($branch -ne $GitHubBranch) {
+        Write-Warning "the repo is on branch '$branch', not '$GitHubBranch' - not updating"; return $false
+    }
+    Invoke-G fetch --quiet $GitHubGitUrl $GitHubBranch | Out-Null
+    if ($script:GitExit -ne 0) { Write-Warning "could not reach GitHub ($GitHubRepo) - using the version that is here"; return $false }
+    Invoke-G merge-base --is-ancestor FETCH_HEAD HEAD | Out-Null
+    if ($script:GitExit -eq 0) { Write-Host '  Already up to date.'; return $false }
+    Invoke-G merge-base --is-ancestor HEAD FETCH_HEAD | Out-Null
+    if ($script:GitExit -ne 0) {
+        Write-Warning "this clone has commits that are not on GitHub - not updating (merge by hand: git pull)"; return $false
+    }
+    $dirty = @(Invoke-G status --porcelain --untracked-files=no | Where-Object { $_ })
+    $other = @($dirty | Where-Object { $_.Length -lt 4 -or -not $_.Substring(3).StartsWith('bots/customize/') })
+    if ($other.Count -gt 0) {
+        Write-Warning 'local changes outside bots/customize - not updating:'
+        $other | ForEach-Object { Write-Host "      $_" }
+        return $false
+    }
+    $stashed = $false
+    if ($dirty.Count -gt 0) {
+        Invoke-G stash push --quiet -m 'oha-v2 update: your bots/customize changes' -- bots/customize | Out-Null
+        if ($script:GitExit -ne 0) { Write-Warning 'could not set your bots/customize changes aside - not updating'; return $false }
+        $stashed = $true
+    }
+    $commits = @(Invoke-G log --no-merges --format='    %h %s' -n 20 HEAD..FETCH_HEAD)
+    $updated = $false
+    Invoke-G merge --ff-only --quiet FETCH_HEAD | Out-Null
+    if ($script:GitExit -eq 0) {
+        $updated = $true
+        Write-Host '  Updated. New commits:'
+        $commits | ForEach-Object { Write-Host $_ }
+    } else { Write-Warning 'the update failed - using the version that is here' }
+    if ($stashed) {
+        Invoke-G stash pop --quiet | Out-Null
+        if ($script:GitExit -eq 0) { Write-Host '  Kept your changes in bots/customize.' }
+        else {
+            # conflicting edits: never leave conflict markers in a Lua file the game loads
+            Invoke-G checkout --quiet HEAD -- bots/customize | Out-Null
+            Invoke-G reset --quiet | Out-Null
+            Write-Warning 'your bots/customize changes clash with the update. The new files are in place; your version is kept in the git stash (git stash show -p). Re-apply your settings by hand.'
+        }
+    }
+    return $updated
+}
+
+function Test-SameFile($a, $b) {
+    if (-not (Test-Path -LiteralPath $a -PathType Leaf) -or -not (Test-Path -LiteralPath $b -PathType Leaf)) { return $false }
+    return ((Get-FileHash -LiteralPath $a).Hash -eq (Get-FileHash -LiteralPath $b).Hash)
+}
+
+# keep customize files the user edited (compared with the pristine copy saved at the last download)
+function Keep-Customize($new) {
+    $mineRoot = Join-Path $V2Bots 'customize'
+    $origRoot = Join-Path $RepoDir '.oha-v2-customize-orig'
+    if (-not (Test-Path -LiteralPath $mineRoot)) { return }
+    $kept = @()
+    foreach ($f in Get-ChildItem -LiteralPath $mineRoot -Recurse -File -Force | Where-Object { $_.Name -notlike '*.new' }) {
+        $rel = $f.FullName.Substring($mineRoot.Length).TrimStart('\', '/')
+        $theirs = Join-Path (Join-Path $new 'bots/customize') $rel
+        if (Test-SameFile $f.FullName $theirs) { continue }                          # same as the new version
+        if (Test-SameFile $f.FullName (Join-Path $origRoot $rel)) { continue }      # not edited: take the new one
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $theirs) | Out-Null
+        if (Test-Path -LiteralPath $theirs) { Copy-Item -LiteralPath $theirs -Destination "$theirs.new" -Force }
+        Copy-Item -LiteralPath $f.FullName -Destination $theirs -Force
+        $kept += $rel
+    }
+    if ($kept.Count -gt 0) {
+        Write-Host "  Kept your edited customize files: $($kept -join ', ')"
+        Write-Host '  (the new versions are next to them as *.new - compare them for new options)'
+    }
+}
+
+function Update-Download {
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('oha-v2-update-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $zip = Join-Path $tmp 'src.zip'
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            $pp = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'   # the progress bar makes 5.1 very slow
+            try {
+                if ($GitHubZipUrl -match '^file://(.+)$') { Copy-Item -LiteralPath $Matches[1] -Destination $zip }   # tests
+                else { Invoke-WebRequest -Uri $GitHubZipUrl -OutFile $zip -UseBasicParsing -TimeoutSec 300 }
+            } finally { $ProgressPreference = $pp }
+        } catch { Write-Warning 'could not download the latest version - using the version that is here'; return $false }
+        $x = Join-Path $tmp 'x'
+        try { Expand-Archive -LiteralPath $zip -DestinationPath $x -Force }
+        catch { Write-Warning 'the download is broken - not updating'; return $false }
+        $top = Get-ChildItem -LiteralPath $x -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'bots/bot_generic.lua') } | Select-Object -First 1
+        if (-not $top) { Write-Warning 'the download has no bots folder - not updating'; return $false }
+        $new = $top.FullName
+        $lb = Read-LocalBuild
+        $rp = Join-Path $new "bots/$BuildRel"
+        $rb = if (Test-Path -LiteralPath $rp) { Read-Build ([System.IO.File]::ReadAllText($rp)) } else { $null }
+        if (($null -ne $lb) -and ($null -ne $rb) -and ($rb -le $lb)) { Write-Host "  Already up to date (build $lb)."; return $false }
+
+        # pristine customize files of the new version, to recognise your edits at the next update
+        $orig = Join-Path $tmp 'orig'
+        $newCustomize = Join-Path $new 'bots/customize'
+        if (Test-Path -LiteralPath $newCustomize) { Copy-Item -LiteralPath $newCustomize -Destination $orig -Recurse }
+        Keep-Customize $new
+
+        foreach ($item in Get-ChildItem -LiteralPath $new -Force) {
+            $name = $item.Name
+            $dest = Join-Path $RepoDir $name
+            if ($name -eq 'install') {
+                # file by file: cmd.exe keeps reading a running .bat from its old position, so those stay as they are
+                foreach ($f in Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Force) {
+                    $rel = $f.FullName.Substring($item.FullName.Length).TrimStart('\', '/')
+                    $to = Join-Path $dest $rel
+                    if ($f.Extension -ieq '.bat' -and (Test-Path -LiteralPath $to)) { continue }
+                    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+                    Copy-Item -LiteralPath $f.FullName -Destination $to -Force
+                }
+                continue
+            }
+            $old = Join-Path $RepoDir ".oha-old-$name"
+            if (Test-Exists $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+            $swapped = $false
+            if (Test-Exists $dest) {
+                try { Rename-Item -LiteralPath $dest -NewName ".oha-old-$name"; $swapped = $true }
+                catch {
+                    # in use (Dota running?): copy over it instead; files deleted upstream stay behind
+                    Write-Warning "could not replace $name, copying over it instead ($($_.Exception.Message))"
+                    if ($item.PSIsContainer) { Copy-Item -Path (Join-Path $item.FullName '*') -Destination $dest -Recurse -Force }
+                    else { Copy-Item -LiteralPath $item.FullName -Destination $dest -Force }
+                    continue
+                }
+            }
+            try { Copy-Item -LiteralPath $item.FullName -Destination $dest -Recurse -Force }
+            catch {
+                Write-Warning "could not copy the new $name - keeping the old one"
+                if (Test-Exists $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+                if ($swapped) { Rename-Item -LiteralPath $old -NewName $name }
+                continue
+            }
+            if ($swapped) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+        $origDest = Join-Path $RepoDir '.oha-v2-customize-orig'
+        if (Test-Exists $origDest) { Remove-Item -LiteralPath $origDest -Recurse -Force }
+        if (Test-Path -LiteralPath $orig) { Copy-Item -LiteralPath $orig -Destination $origDest -Recurse }
+        $date = Read-BuildDate ([System.IO.File]::ReadAllText((Join-Path $V2Bots $BuildRel)))
+        Write-Host "  Updated to build $rb ($date)."
+        return $true
+    } finally {
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Invoke-Update {
+    $before = Read-LocalBuild
+    Write-Host "Getting the latest OHA v2 from GitHub ($GitHubRepo, $GitHubBranch)"
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if ($git -and (Test-Path -LiteralPath (Join-Path $RepoDir '.git'))) { $u = Update-Git } else { $u = Update-Download }
+    $u = [bool](@($u)[-1])
+    $after = Read-LocalBuild
+    if ($u -and ($before -ne $after)) { Write-Host "  Bot scripts: build $before -> $after" }
+    if ($u -and $DotaDir -and (Test-OurCopy)) { Sync-Copy }
+    return $u
 }
 
 function Move-Entry($from, $toName) {
@@ -242,7 +438,28 @@ switch ($Command) {
         if (-not $env:OHA_NO_UPDATE_CHECK) { Write-Host ''; Invoke-UpdateCheck }
     }
     'check' { Invoke-UpdateCheck }
+    'update' { [void](Invoke-Update) }
     'install' {
+        if (-not $NoUpdate -and -not $env:OHA_NO_UPDATE) {
+            $updated = Invoke-Update
+            Write-Host ''
+            # the installer itself may have changed: let the new one do the actual install
+            $newScript = Join-Path $RepoDir 'install/oha-v2.ps1'
+            if ($updated -and (Test-Path -LiteralPath $newScript)) {
+                # same PowerShell as this one (Windows PowerShell 5.1 or pwsh)
+                $exeName = if ($PSVersionTable.PSEdition -eq 'Desktop') { 'powershell.exe' } elseif ($OnWindows) { 'pwsh.exe' } else { 'pwsh' }
+                $exe = Join-Path $PSHOME $exeName
+                if (-not (Test-Path -LiteralPath $exe)) {
+                    $cmd = Get-Command $exeName -ErrorAction SilentlyContinue
+                    $exe = if ($cmd) { $cmd.Source } else { (Get-Process -Id $PID).Path }
+                }
+                $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $newScript, 'install', '-NoUpdate')
+                if ($Copy) { $a += '-Copy' }
+                if ($Dota) { $a += @('-Dota', $Dota) }
+                & $exe @a
+                exit $LASTEXITCODE
+            }
+        }
         if (-not (Test-Path -LiteralPath (Join-Path $V2Bots 'bot_generic.lua'))) { throw "v2 bots folder not found at $V2Bots" }
         New-Item -ItemType Directory -Force -Path $VScripts | Out-Null
         $mode = if ($Copy) { 'copy' } else { 'link' }
@@ -279,6 +496,11 @@ switch ($Command) {
             if ((Test-Exists $Backup) -and $previous -ne '(kept earlier backup)' -and $previous -ne 'none') { Move-Entry $Backup 'bots' }
             throw $err
         }
+        # zip download: remember the customize files as they came, so a later update can tell your edits apart
+        $origDir = Join-Path $RepoDir '.oha-v2-customize-orig'
+        if (-not (Test-Path -LiteralPath (Join-Path $RepoDir '.git')) -and -not (Test-Exists $origDir) -and (Test-Path -LiteralPath (Join-Path $V2Bots 'customize'))) {
+            Copy-Item -LiteralPath (Join-Path $V2Bots 'customize') -Destination $origDir -Recurse
+        }
         @("installed=$((Get-Date).ToUniversalTime().ToString('s'))Z", "mode=$mode", "v2_bots=$V2Bots", "previous=$previous") | Set-Content -LiteralPath $State
         Write-Host ''
         Write-Host '============================================'
@@ -293,9 +515,7 @@ switch ($Command) {
     'sync' {
         if (Test-OurLink) { Write-Host '  Link install - nothing to sync, the game reads the repo directly.'; break }
         if (-not (Test-OurCopy)) { throw "vscripts\bots is not a v2 copy install ($(Describe-Target))" }
-        Remove-Item -LiteralPath $Target -Recurse -Force
-        Copy-V2
-        Write-Host "  Copied $V2Bots -> $Target"
+        Sync-Copy
     }
     'uninstall' {
         Write-Host 'Uninstalling Open Hyper AI v2'

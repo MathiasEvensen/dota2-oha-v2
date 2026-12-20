@@ -6,6 +6,7 @@ set -u
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BASH_BIN="${BASH_BIN:-bash}"
 export OHA_NO_UPDATE_CHECK=1   # status must not hit the network; the update check is tested in section 10
+export OHA_NO_UPDATE=1         # install must not pull from GitHub; updating is tested in sections 11 + 12
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 fails=0
@@ -14,6 +15,7 @@ bad() { echo "FAIL: $*"; fails=$((fails+1)); }
 check() { if eval "$1"; then ok "$2"; else bad "$2"; fi; }
 inst() { HOME="$T/home" "$BASH_BIN" "$REPO/install/oha-v2.sh" "$@" >"$T/out" 2>&1; }
 sum() { (cd "$1" && find . -type f -exec md5sum {} + | sort | md5sum); }
+resolve() { (cd -P -- "$1" && pwd -P); }
 
 # fake Steam with Dota in a secondary library listed in libraryfolders.vdf
 mkdir -p "$T/home/.local/share/Steam/steamapps" "$T/lib2/steamapps/common/dota 2 beta/game/dota/scripts/vscripts"
@@ -114,7 +116,7 @@ chk() { OHA_NO_UPDATE_CHECK= OHA_GITHUB_GIT_URL="$UP" OHA_GITHUB_RAW_URL="file:/
   "$BASH_BIN" "$CL/install/oha-v2.sh" "$@" >"$T/out" 2>&1; }
 chk check; rc=$?
 check '[ $rc -eq 0 ] && grep -q "UPDATE AVAILABLE: build 3 (2026-01-01), you have build 1" "$T/out"' "check reports newer build (no Dota needed)"
-check 'grep -q "Better warding" "$T/out" && grep -q "git -C" "$T/out"' "check lists new commits + pull hint"
+check 'grep -q "Better warding" "$T/out" && grep -q "oha-v2.sh update" "$T/out"' "check lists new commits + update hint"
 G -C "$CL" pull -q; chk check
 check 'grep -q "Bot scripts are up to date" "$T/out" && ! grep -q "To update" "$T/out"' "up to date after pull"
 echo "# doc" >> "$UP/install/oha-v2.sh"; G -C "$UP" commit -qam "Installer tweak"; chk check
@@ -135,6 +137,86 @@ echo "# z" >> "$CL/install/oha-v2.sh"; H commit -qam "installer only" >/dev/null
 check '[ "$(B)" = 4 ]' "non-bot commit leaves the build alone"
 echo "-- w" >> "$CL/bots/bot_generic.lua"; G -C "$CL" add -A
 OHA_NO_BUILD_BUMP=1 H commit -qm "skip" >/dev/null; check '[ "$(B)" = 4 ]' "OHA_NO_BUILD_BUMP skips the bump"
+
+echo "== 11: install / update pull the latest version (git clone)"
+GH="$T/gh"; GC="$T/git clone"
+mkdir -p "$GH/bots/funclib/systems" "$GH/bots/customize" "$GH/install"
+cp "$REPO/install/oha-v2.sh" "$GH/install/"
+cp "$REPO/bots/bot_generic.lua" "$GH/bots/"
+printf "return {\n\tbuild = 1,\n\tdate = '2026-01-01',\n}\n" > "$GH/bots/funclib/systems/build.lua"
+printf "local C = {}\nC.A = 1\nC.B = 2\nreturn C\n" > "$GH/bots/customize/general.lua"
+G init -q "$GH" && G -C "$GH" add -A && G -C "$GH" commit -qm "v1"
+G clone -q "$GH" "$GC"
+bump() { # new build on "GitHub": $1 = build number, $2 = commit message
+  sed -i.bak "s/build = [0-9]*/build = $1/" "$GH/bots/funclib/systems/build.lua" && rm "$GH/bots/funclib/systems/build.lua.bak"
+  echo "-- $2" >> "$GH/bots/bot_generic.lua"; G -C "$GH" commit -qam "$2"
+}
+upd() { OHA_NO_UPDATE= OHA_GITHUB_GIT_URL="$GH" HOME="$T/home" "$BASH_BIN" "$GC/install/oha-v2.sh" "$@" >"$T/out" 2>&1; }
+GB() { sed -n 's/.*build = \([0-9]*\).*/\1/p' "$GC/bots/funclib/systems/build.lua"; }
+bump 2 "Smarter pushing"
+sed -i.bak 's/C.A = 1/C.A = 5/' "$GC/bots/customize/general.lua" && rm "$GC/bots/customize/general.lua.bak"
+upd update; rc=$?
+check '[ $rc -eq 0 ] && [ "$(GB)" = 2 ] && grep -q "Smarter pushing" "$T/out"' "update fast-forwards to GitHub and lists the commits"
+check 'grep -q "C.A = 5" "$GC/bots/customize/general.lua" && grep -q "Kept your changes" "$T/out"' "your bots/customize edit survives the update"
+check '[ -z "$(G -C "$GC" stash list)" ]' "no stash left behind"
+upd update; check 'grep -q "Already up to date" "$T/out"' "second update: already up to date"
+# conflicting customize edit: new file wins, no conflict markers, your version stays in the stash
+sed -i.bak 's/C.A = 1/C.A = 9/' "$GH/bots/customize/general.lua" && rm "$GH/bots/customize/general.lua.bak"; bump 3 "New defaults"
+upd update
+check '[ "$(GB)" = 3 ] && grep -q "C.A = 9" "$GC/bots/customize/general.lua" && ! grep -q "<<<<" "$GC/bots/customize/general.lua"' "conflicting customize edit: update wins, no conflict markers"
+check 'grep -q "clash" "$T/out" && [ -n "$(G -C "$GC" stash list)" ] && [ -z "$(G -C "$GC" status --porcelain --untracked-files=no)" ]' "your version is kept in the stash, clean tree"
+# other local changes / other branch / own commits: hands off
+bump 4 "Even better"
+echo "-- mine" >> "$GC/bots/bot_generic.lua"; upd update
+check '[ "$(GB)" = 3 ] && grep -q "local changes outside" "$T/out" && grep -q -- "-- mine" "$GC/bots/bot_generic.lua"' "local changes outside customize: not updated, nothing touched"
+G -C "$GC" checkout -q -- bots/bot_generic.lua
+G -C "$GC" checkout -q -b dev; upd update
+check '[ "$(GB)" = 3 ] && grep -q "branch .dev." "$T/out"' "other branch: not updated"
+G -C "$GC" checkout -q main
+OHA_NO_UPDATE= OHA_GITHUB_GIT_URL="$T/missing" HOME="$T/home" "$BASH_BIN" "$GC/install/oha-v2.sh" update >"$T/out" 2>&1; rc=$?
+check '[ $rc -eq 0 ] && grep -q "could not reach GitHub" "$T/out" && [ "$(GB)" = 3 ]' "offline: warning, files untouched"
+# install updates first, then the (new) installer installs
+reset
+echo "# installer v4" >> "$GH/install/oha-v2.sh"; G -C "$GH" commit -qam "installer tweak"
+upd install; rc=$?
+check '[ $rc -eq 0 ] && [ "$(GB)" = 4 ] && [ -L "$V/bots" ] && [ "$(resolve "$V/bots")" = "$(resolve "$GC/bots")" ]' "install pulls the latest version, then installs it"
+check 'grep -q "installer v4" "$GC/install/oha-v2.sh" && grep -q "OHA v2 installed" "$T/out"' "the updated installer finished the install"
+upd install --no-update; check '! grep -q "Getting the latest" "$T/out"' "--no-update skips GitHub"
+HOME="$T/home" "$BASH_BIN" "$GC/install/oha-v2.sh" uninstall >/dev/null 2>&1
+# copy install: update re-syncs the copy
+upd install --copy --no-update; bump 5 "Copy sync test"; upd update
+check '[ "$(sed -n "s/.*build = \([0-9]*\).*/\1/p" "$V/bots/funclib/systems/build.lua")" = 5 ]' "update re-syncs a copy install"
+HOME="$T/home" "$BASH_BIN" "$GC/install/oha-v2.sh" uninstall >/dev/null 2>&1
+
+echo "== 12: update from a zip / tarball download (no git)"
+mkpkg() { # GitHub archive of the current $GH state: $T/pkg.tar.gz with a dota2-oha-v2-main/ top folder
+  rm -rf "$T/pkg" "$T/pkg.tar.gz"; mkdir -p "$T/pkg"
+  G -C "$GH" archive --prefix=dota2-oha-v2-main/ HEAD | (cd "$T/pkg" && tar xf -)
+  (cd "$T/pkg" && tar czf "$T/pkg.tar.gz" dota2-oha-v2-main)
+}
+Z="$T/zip install"
+rm -rf "$Z"; mkdir -p "$Z"; G -C "$GH" archive HEAD~1 | (cd "$Z" && tar xf -)   # an older version, as unzipped
+zupd() { OHA_NO_UPDATE= OHA_GITHUB_TARBALL_URL="file://$T/pkg.tar.gz" HOME="$T/home" "$BASH_BIN" "$Z/install/oha-v2.sh" "$@" >"$T/out" 2>&1; }
+ZB() { sed -n 's/.*build = \([0-9]*\).*/\1/p' "$Z/bots/funclib/systems/build.lua"; }
+reset; zupd install --no-update
+check '[ -d "$Z/.oha-v2-customize-orig" ]' "zip install remembers the pristine customize files"
+HOME="$T/home" "$BASH_BIN" "$Z/install/oha-v2.sh" uninstall >/dev/null 2>&1
+echo "-- stale" > "$Z/bots/stale_file.lua"
+sed -i.bak 's/C.B = 2/C.B = 7/' "$Z/bots/customize/general.lua" && rm "$Z/bots/customize/general.lua.bak"
+mkpkg; zupd update; rc=$?
+check '[ $rc -eq 0 ] && [ "$(ZB)" = 5 ] && grep -q "Copy sync test" "$Z/bots/bot_generic.lua"' "zip update replaces the files with GitHub's latest"
+check '[ ! -e "$Z/bots/stale_file.lua" ] && [ -z "$(ls -A "$Z" | grep oha-old)" ]' "old files are gone, no leftovers"
+check 'grep -q "C.B = 7" "$Z/bots/customize/general.lua" && [ -f "$Z/bots/customize/general.lua.new" ] && grep -q "C.A = 9" "$Z/bots/customize/general.lua.new"' "edited customize file kept, new version saved as .new"
+zupd update; check 'grep -q "Already up to date (build 5)" "$T/out"' "second zip update: already up to date"
+rm -rf "$Z/bots/customize/general.lua.new"; cp "$Z/.oha-v2-customize-orig/general.lua" "$Z/bots/customize/general.lua"
+bump 6 "Zip again"; sed -i.bak 's/C.B = 2/C.B = 3/' "$GH/bots/customize/general.lua" && rm "$GH/bots/customize/general.lua.bak"; G -C "$GH" commit -qam "cust"; mkpkg
+zupd update
+check '[ "$(ZB)" = 6 ] && grep -q "C.B = 3" "$Z/bots/customize/general.lua" && [ ! -f "$Z/bots/customize/general.lua.new" ]' "unedited customize file simply takes the new version"
+OHA_NO_UPDATE= OHA_GITHUB_TARBALL_URL="file://$T/missing.tar.gz" HOME="$T/home" "$BASH_BIN" "$Z/install/oha-v2.sh" update >"$T/out" 2>&1; rc=$?
+check '[ $rc -eq 0 ] && grep -q "could not download" "$T/out" && [ "$(ZB)" = 6 ]' "download failure: warning, files untouched"
+reset; bump 7 "Zip install"; mkpkg; zupd install
+check '[ "$(ZB)" = 7 ] && [ -L "$V/bots" ] && grep -q "OHA v2 installed" "$T/out"' "zip: install downloads the latest version, then installs it"
+HOME="$T/home" "$BASH_BIN" "$Z/install/oha-v2.sh" uninstall >/dev/null 2>&1
 
 echo
 [ $fails -eq 0 ] && echo "ALL PASSED" || echo "$fails FAILED"

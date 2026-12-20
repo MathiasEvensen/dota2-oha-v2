@@ -79,3 +79,7 @@ Desktop.ini
 *.swo
 *~
 bots-raw/
+
+# OHA v2 installer (zip installs)
+.oha-v2-customize-orig/
+.oha-old-*
