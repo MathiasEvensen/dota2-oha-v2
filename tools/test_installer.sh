@@ -5,6 +5,7 @@
 set -u
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BASH_BIN="${BASH_BIN:-bash}"
+export OHA_NO_UPDATE_CHECK=1   # status must not hit the network; the update check is tested in section 10
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 fails=0
@@ -97,6 +98,43 @@ echo "== 9: path with spaces + wrapper scripts"
 reset
 HOME="$T/home" "$BASH_BIN" "$REPO/install/install-oha-v2.sh" >"$T/out" 2>&1; check '[ -L "$V/bots" ]' "install wrapper"
 HOME="$T/home" "$BASH_BIN" "$REPO/install/uninstall-oha-v2.sh" >"$T/out" 2>&1; check '[ ! -e "$V/bots" ]' "uninstall wrapper"
+
+echo "== 10: update check (fake GitHub = local repo) + build bump hook"
+G() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main -c core.hooksPath= "$@"; }
+UP="$T/up"; CL="$T/clone dir"
+mkdir -p "$UP/bots/funclib/systems" "$UP/install" "$UP/tools/git-hooks"
+cp "$REPO/install/oha-v2.sh" "$UP/install/"; cp "$REPO/tools/git-hooks/pre-commit" "$UP/tools/git-hooks/"
+cp "$REPO/bots/bot_generic.lua" "$UP/bots/"
+printf "return {\n\tbuild = 1,\n\tdate = '2026-01-01',\n}\n" > "$UP/bots/funclib/systems/build.lua"
+G init -q "$UP" && G -C "$UP" add -A && G -C "$UP" commit -qm "initial"
+G clone -q "$UP" "$CL"
+sed -i.bak 's/build = 1/build = 3/' "$UP/bots/funclib/systems/build.lua" && rm "$UP/bots/funclib/systems/build.lua.bak"
+echo "-- x" >> "$UP/bots/bot_generic.lua"; G -C "$UP" commit -qam "Better warding"
+chk() { OHA_NO_UPDATE_CHECK= OHA_GITHUB_GIT_URL="$UP" OHA_GITHUB_RAW_URL="file://$T/missing" HOME="$T/nohome" \
+  "$BASH_BIN" "$CL/install/oha-v2.sh" "$@" >"$T/out" 2>&1; }
+chk check; rc=$?
+check '[ $rc -eq 0 ] && grep -q "UPDATE AVAILABLE: build 3 (2026-01-01), you have build 1" "$T/out"' "check reports newer build (no Dota needed)"
+check 'grep -q "Better warding" "$T/out" && grep -q "git -C" "$T/out"' "check lists new commits + pull hint"
+G -C "$CL" pull -q; chk check
+check 'grep -q "Bot scripts are up to date" "$T/out" && ! grep -q "To update" "$T/out"' "up to date after pull"
+echo "# doc" >> "$UP/install/oha-v2.sh"; G -C "$UP" commit -qam "Installer tweak"; chk check
+check 'grep -q "up to date" "$T/out" && grep -q "Installer tweak" "$T/out" && grep -q "To update" "$T/out"' "same build but newer non-bot commits are listed"
+OHA_NO_UPDATE_CHECK= OHA_GITHUB_GIT_URL="$T/missing" OHA_GITHUB_RAW_URL="file://$T/missing" HOME="$T/nohome" \
+  "$BASH_BIN" "$CL/install/oha-v2.sh" check >"$T/out" 2>&1; rc=$?
+check '[ $rc -eq 0 ] && grep -q "could not reach GitHub" "$T/out"' "offline is a warning, not an error"
+OHA_NO_UPDATE_CHECK= OHA_GITHUB_GIT_URL="$T/missing" OHA_GITHUB_RAW_URL="file://$UP/bots/funclib/systems/build.lua" HOME="$T/nohome" \
+  "$BASH_BIN" "$CL/install/oha-v2.sh" check >"$T/out" 2>&1
+check 'grep -q "GitHub:    build 3" "$T/out"' "falls back to the raw build file"
+# hook: bot change bumps the build from HEAD, non-bot change does not, re-running does not double bump
+H() { G -C "$CL" -c core.hooksPath=tools/git-hooks "$@"; }
+B() { sed -n 's/.*build = \([0-9]*\).*/\1/p' "$CL/bots/funclib/systems/build.lua"; }
+echo "-- y" >> "$CL/bots/bot_generic.lua"; H commit -qam "bot change" >/dev/null
+check '[ "$(B)" = 4 ] && [ -z "$(G -C "$CL" status --porcelain)" ]' "hook bumps build and commits it"
+check 'grep -q "date = '"'"'$(date -u +%Y-%m-%d)'"'"'" "$CL/bots/funclib/systems/build.lua"' "hook updates the date"
+echo "# z" >> "$CL/install/oha-v2.sh"; H commit -qam "installer only" >/dev/null
+check '[ "$(B)" = 4 ]' "non-bot commit leaves the build alone"
+echo "-- w" >> "$CL/bots/bot_generic.lua"; G -C "$CL" add -A
+OHA_NO_BUILD_BUMP=1 H commit -qm "skip" >/dev/null; check '[ "$(B)" = 4 ]' "OHA_NO_BUILD_BUMP skips the bump"
 
 echo
 [ $fails -eq 0 ] && echo "ALL PASSED" || echo "$fails FAILED"

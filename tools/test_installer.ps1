@@ -7,6 +7,7 @@ $T = Join-Path ([System.IO.Path]::GetTempPath()) ("oha-ps-" + [guid]::NewGuid())
 $DotaDir = Join-Path $T 'lib/steamapps/common/dota 2 beta'
 $V = Join-Path $DotaDir 'game/dota/scripts/vscripts'
 $fails = 0
+$env:OHA_NO_UPDATE_CHECK = '1'   # status must not hit the network (update check is covered by test_installer.sh)
 
 function Check($cond, $msg) { if ($cond) { Write-Host "ok:   $msg" } else { Write-Host "FAIL: $msg"; $script:fails++ } }
 function Inst { param([Parameter(ValueFromRemainingArguments)]$a)

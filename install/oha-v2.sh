@@ -4,7 +4,8 @@
 #   ./oha-v2.sh install [--copy]   install v2 into <dota>/game/dota/scripts/vscripts/bots
 #   ./oha-v2.sh sync               re-copy the repo into vscripts/bots (only for --copy installs)
 #   ./oha-v2.sh uninstall          remove v2 and restore whatever was there before
-#   ./oha-v2.sh status             show what is currently installed
+#   ./oha-v2.sh status             show what is currently installed (+ update check)
+#   ./oha-v2.sh check              check GitHub for a newer v2 build and list the new commits
 #
 # Options:
 #   --dota "<path to 'dota 2 beta'>"   skip auto detection (or set DOTA_PATH)
@@ -45,6 +46,12 @@ V2_BOTS="$REPO_DIR/bots"
 BACKUP_NAME="bots.oha-v2-backup"
 STATE_NAME=".oha-v2-install"
 COPY_MARKER=".oha-v2-copy"
+GITHUB_REPO="MathiasEvensen/dota2-oha-v2"
+GITHUB_BRANCH="main"
+BUILD_REL="funclib/systems/build.lua"   # relative to bots/
+# overridable for tests
+GITHUB_GIT_URL="${OHA_GITHUB_GIT_URL:-https://github.com/$GITHUB_REPO.git}"
+GITHUB_RAW_URL="${OHA_GITHUB_RAW_URL:-https://raw.githubusercontent.com/$GITHUB_REPO/$GITHUB_BRANCH/bots/$BUILD_REL}"
 
 DOTA_PATH="${DOTA_PATH:-}"
 MODE="link"
@@ -60,8 +67,8 @@ while [ $# -gt 0 ]; do
 done
 
 case "$CMD" in
-  install|uninstall|status|sync) ;;
-  *) echo "usage: $0 install [--copy] | sync | uninstall | status   [--dota <path>]"; exit 2 ;;
+  install|uninstall|status|sync|check) ;;
+  *) echo "usage: $0 install [--copy] | sync | uninstall | status | check   [--dota <path>]"; exit 2 ;;
 esac
 
 if [ "$(id -u)" -eq 0 ] && [ -z "${OHA_ALLOW_ROOT:-}" ]; then
@@ -101,7 +108,11 @@ EOF
   die "Dota 2 not found. Pass --dota \"/path/to/steamapps/common/dota 2 beta\""
 }
 
-DOTA="$(find_dota)"
+if [ "$CMD" = "check" ]; then
+  DOTA="$(find_dota 2>/dev/null)" || DOTA=""   # check works without Dota, it only reads the repo
+else
+  DOTA="$(find_dota)"
+fi
 case "$DOTA" in
   */.var/app/*) STEAM_KIND="flatpak" ;;
   */snap/*) STEAM_KIND="snap" ;;
@@ -135,6 +146,66 @@ do_status() {
   echo "bots:      $(describe_target)"
   if exists "$BACKUP"; then echo "backup:    $BACKUP"; fi
   if [ -f "$STATE" ]; then echo "state:"; sed 's/^/           /' "$STATE"; fi
+  if [ -z "${OHA_NO_UPDATE_CHECK:-}" ]; then echo ""; do_check; fi
+}
+
+# build number / date from a build.lua on stdin
+read_build() { sed -n 's/^[[:space:]]*build[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1; }
+read_date() { sed -n "s/^[[:space:]]*date[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" | head -n 1; }
+
+do_check() {
+  local lb ld rb="" rd="" remote="" commits="" git_ok=""
+  lb="$(read_build < "$V2_BOTS/$BUILD_REL" 2>/dev/null || true)"
+  ld="$(read_date < "$V2_BOTS/$BUILD_REL" 2>/dev/null || true)"
+  echo "v2 build:  ${lb:-?} (${ld:-?})"
+  if [ -n "$DOTA" ] && is_our_copy; then
+    local cb
+    cb="$(read_build < "$TARGET/$BUILD_REL" 2>/dev/null || true)"
+    if [ "${cb:-}" != "${lb:-}" ]; then
+      warn "the installed copy is build ${cb:-?} but the repo is build ${lb:-?} - run: $0 sync"
+    fi
+  fi
+
+  # preferred: fetch into the clone, so we can list the exact commits that are missing
+  if command -v git >/dev/null 2>&1 && git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    if git -C "$REPO_DIR" fetch --quiet "$GITHUB_GIT_URL" "$GITHUB_BRANCH" 2>/dev/null; then
+      remote="$(git -C "$REPO_DIR" show "FETCH_HEAD:bots/$BUILD_REL" 2>/dev/null || true)"
+      commits="$(git -C "$REPO_DIR" log --no-merges --format='  %h %s' -n 20 HEAD..FETCH_HEAD -- bots install 2>/dev/null || true)"
+      git_ok=1
+    fi
+  fi
+  # fallback (zip download / no git): just the build file
+  if [ -z "$git_ok" ]; then
+    local url="$GITHUB_RAW_URL"
+    if command -v curl >/dev/null 2>&1; then remote="$(curl -fsSL --max-time 15 "$url" 2>/dev/null || true)"
+    elif command -v wget >/dev/null 2>&1; then remote="$(wget -qO- --timeout=15 "$url" 2>/dev/null || true)"
+    fi
+  fi
+  rb="$(printf '%s\n' "$remote" | read_build)"
+  rd="$(printf '%s\n' "$remote" | read_date)"
+  if [ -z "$rb" ]; then
+    if [ -n "$git_ok" ]; then warn "GitHub ($GITHUB_REPO, $GITHUB_BRANCH) has no build stamp yet - nothing to compare."
+    else warn "could not reach GitHub ($GITHUB_REPO) - offline? Skipping the update check."; fi
+    return 0
+  fi
+  echo "GitHub:    build $rb (${rd:-?})   https://github.com/$GITHUB_REPO"
+
+  if [ -z "$lb" ] || [ "$rb" -gt "$lb" ]; then
+    echo ""
+    echo "  UPDATE AVAILABLE: build $rb (${rd:-?}), you have build ${lb:-?} (${ld:-?})"
+    if [ -n "$commits" ]; then echo "  New commits:"; echo "$commits"; fi
+  else
+    if [ "$rb" -lt "$lb" ]; then echo "  Your build is newer than GitHub's (unpushed changes?)."
+    else echo "  Bot scripts are up to date."; fi
+    if [ -n "$commits" ]; then echo "  Newer commits on GitHub that you don't have:"; echo "$commits"; fi
+  fi
+  # the build number can match while commits are still missing (e.g. installer-only changes)
+  if [ -n "$git_ok" ] && [ -n "$commits" ]; then
+    echo "  To update:  git -C \"$REPO_DIR\" pull"
+    if [ -n "$DOTA" ] && is_our_copy; then echo "              $0 sync"; fi
+  elif [ -z "$lb" ] || [ "$rb" -gt "$lb" ]; then
+    echo "  To update:  download https://github.com/$GITHUB_REPO and replace this folder ($REPO_DIR)"
+  fi
 }
 
 copy_bots() {
@@ -250,4 +321,5 @@ case "$CMD" in
   sync) do_sync ;;
   uninstall) do_uninstall ;;
   status) do_status ;;
+  check) do_check ;;
 esac

@@ -52,6 +52,8 @@ export function TryDenyTower(bot: Unit): boolean;
 export function TryDenyAllyHero(bot: Unit): boolean;
 export function HasDamageOverTimeDebuff(bot: Unit): boolean;
 export function IsCore(unit: any): boolean;
+export function GetSupportLastHitShare(): number;
+export function ShouldYieldLastHitToCore(bot: Unit, creep: Unit): boolean;
 export function GetPosition(bot: Unit | null): number;
 export function GetExpectedLane(bot: Unit): Lane;
 export function IsChasingTarget(unit: any, target: any): boolean;

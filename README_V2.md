@@ -23,6 +23,7 @@ Whatever was in `vscripts/bots` before (for example the copy or link made by `qu
 | install | `install/install-oha-v2.sh` | double-click `install\install-oha-v2.bat` |
 | uninstall + restore old | `install/uninstall-oha-v2.sh` | double-click `install\uninstall-oha-v2.bat` |
 | status | `install/oha-v2.sh status` | `powershell -ExecutionPolicy Bypass -File install\oha-v2.ps1 status` |
+| check for updates | `install/oha-v2.sh check` | `powershell -ExecutionPolicy Bypass -File install\oha-v2.ps1 check` |
 
 * You don't need admin or root rights, and you shouldn't use `sudo`. Linux and macOS use a symlink. Windows uses a directory junction.
 * **Copy mode:** `install --copy` (Windows: `oha-v2.ps1 install -Copy`) copies the files instead of linking them.
@@ -32,6 +33,10 @@ Whatever was in `vscripts/bots` before (for example the copy or link made by `qu
   stop without changing anything and tell you where your backup is.
 * The installer finds Steam on its own, including extra library folders and Flatpak or Snap Steam. To set the path yourself, pass
   `--dota "<…>/steamapps/common/dota 2 beta"` (or `-Dota` on Windows), or set the `DOTA_PATH` environment variable.
+* **Updates:** `check` (and `status`) compare your build with the one on GitHub
+  ([MathiasEvensen/dota2-oha-v2](https://github.com/MathiasEvensen/dota2-oha-v2), branch `main`). In a git clone they also list
+  the commits you don't have yet. To update, run `git pull`, plus `sync` for copy installs. `check` works without Dota installed.
+  Set `OHA_NO_UPDATE_CHECK=1` to stop `status` from going online.
 * Every file and folder name is lowercase, and every `require` path matches. That means v2 runs on case-sensitive Linux without
   the lowercase "Linux patch" step the workshop installer needs.
 
@@ -82,11 +87,26 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
 
 ### Team play
 * Farm mode now gives way to a team fight nearby for **cores too**. Before, cores ignored fights until level 18. The join radius is
-  3200 for cores and 4000 for supports, and you can scale it with `Customize.TeamPlay.TeamFight_Join`.
-* Help-ally now checks every ally in range, not only the closest one. Its desire is 0.72 for nearby fights and 0.45 for far ones.
-  Before it was a flat 0.4, which lost against farm and push.
+  2400 for cores and 3000 for supports, and you can scale it with `Customize.TeamPlay.TeamFight_Join`.
+* Help-ally now checks every ally in range, not only the closest one: 2500 for supports, 2000 for cores (1600 during laning).
+  Its desire is 0.65 for fights within 1000 and falls to 0.4 at the edge. Before it was a flat 0.4, which lost against farm and push.
+* Help-ally ignores pokes. It only joins when the ally is below 70% HP or at least two enemies are on it.
+  It joins an ally's own initiation only from within 1600. It also skips the fight when it's farther than 1600 and the
+  allies already there outnumber the enemies by 2.
+  (The first v2 version used 3500 / 3200 / 4000 and a 0.72 desire, and reacted to any hit. Bots fought all the time.)
+* Help-a-core (upstream, desire up to 0.85 within 3500) uses the same gating, with a 0.68 cap and the same radii.
+  `Fu.GetClosestCore` tested the bot instead of the team member, so it fired for core bots on any ally and never
+  for supports. That bug is fixed.
+* Full description of how bots join, stay in and leave fights: [docs/TEAM_FIGHTS.md](docs/TEAM_FIGHTS.md).
 * After `Group_Up_Minute` (default 22), farm desire goes down over time, and bots group up as soon as 3 allies are pushing or
   doing Roshan or Tormentor.
+* **Supports stop stealing the core's last hits.** Pos 4/5 bots used Valve's built-in laning, which last-hits freely, and the
+  team-roam last-hit grab only held back when `GetTeamMember` could see the core. That call only returns the bot itself in
+  LAN sandboxes. Pos 4/5 now use OHA's laning Think, and every last-hit path (laning, team-roam, the buggy-hero laning override)
+  asks `Fu.ShouldYieldLastHitToCore`. The support leaves the creep alone when a core (pos 1-3, bot or human) is within 1200 of
+  it and the creep is within the core's attack range + 350. It still takes the hit when the core is out of reach or busy
+  killing another creep at the same moment, and it takes a random share of the rest (`Customize.Support_LastHit_Share`,
+  default 0.2; 0 = none, 1 = old behavior). Denies and harass are unchanged.
 
 ### Stuck bots
 * Every `Action_Move*` call now records the bot's destination. If a bot keeps trying to reach a far point but hardly moves
@@ -125,7 +145,13 @@ The upstream script contacted an external server at game start and end, and for 
 It sent player names, Steam IDs, the script version and the difficulty to `chatgpt-with-dota2bot.onrender.com`,
 and the server's reply could lower the difficulty you were allowed to pick. It also had unused helpers for opendota.com.
 v2 removes every HTTP call (`fretbots/chat.lua`, `ts_libs/utils/http_utils/http_req.lua`, `funclib/systems/utils.lua`).
-Bot trash talk still works because it runs locally. The AI chat replies are gone, and you no longer get "new version available" notices.
+Bot trash talk still works because it runs locally. The AI chat replies are gone.
+
+The one exception is the **update check** (`funclib/systems/update_check.lua`). It only runs when FretBots or Buff is loaded,
+because plain bot scripts can't make HTTP requests. It downloads `bots/funclib/systems/build.lua` from this repo on GitHub.
+If GitHub has a higher build number, it also downloads the titles of the newest commits that touched `bots/`, then prints them
+in chat at pre-game with a note on how to update. Both requests are anonymous GETs: nothing is sent and gameplay isn't affected.
+To turn it off, set `Customize.Check_For_Updates = false`.
 
 ## Development
 
@@ -134,6 +160,13 @@ Bot trash talk still works because it runs locally. The AI chat replies are gone
 * `tools/check_lua.sh`: LuaJIT syntax check of every bot file.
 * `tools/test_installer.sh` / `tools/test_installer.ps1`: installer tests against fake Steam folders. The shell tests run under
   bash 5 and macOS's bash 3.2; the PowerShell tests run under pwsh 7, using symlinks because junctions only exist on Windows.
+* **Build stamp:** `bots/funclib/systems/build.lua` holds the build number that the update check compares. Enable the hook once per clone
+  with `git config core.hooksPath tools/git-hooks`. After that, every commit that changes `bots/` gets the next build number
+  and today's date (HEAD + 1, so retrying a failed commit doesn't skip a number; `--amend` does skip one, which is
+  harmless). Pushing to `main` is what makes players see the notice. To skip the bump for one commit, use `OHA_NO_BUILD_BUMP=1 git commit …`.
+* `tools/test_update_check.lua`: offline test of the in-game update check (`luajit tools/test_update_check.lua`). The `check`
+  command and the hook are covered in `tools/test_installer.sh` (section 10), using a local repo as a stand-in for GitHub.
+* `tools/test_support_lasthit.lua`: offline test of the support last-hit rule (`luajit tools/test_support_lasthit.lua`).
 * `tools/test_humanizer.lua`: offline unit test of the reaction-time module with a mocked bot API
   (`luajit tools/test_humanizer.lua`).
 * `tools/lowercase_paths.py`: the migration that lowercased all paths (safe to run again).

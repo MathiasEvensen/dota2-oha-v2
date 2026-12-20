@@ -7,6 +7,10 @@
 | Install | `./install-oha-v2.sh` | double-click `install-oha-v2.bat` |
 | Uninstall (restores old script) | `./uninstall-oha-v2.sh` | double-click `uninstall-oha-v2.bat` |
 | Status | `./oha-v2.sh status` | `powershell -ExecutionPolicy Bypass -File oha-v2.ps1 status` |
+| Check for updates | `./oha-v2.sh check` | `powershell -ExecutionPolicy Bypass -File oha-v2.ps1 check` |
+
+To update: `git pull` in the repo (copy mode: then `sync`). With FretBots or Buff loaded, the game also says in chat when a
+newer version is on GitHub. To turn that off, set `Customize.Check_For_Updates = false`.
 
 Don't use `sudo`. For Flatpak/Snap Steam, or a repo on a network drive, use copy mode:
 `./oha-v2.sh install --copy` (Windows: `oha-v2.ps1 install -Copy`). After editing the files, run `sync`.

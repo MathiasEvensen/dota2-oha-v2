@@ -58,6 +58,8 @@ vscripts/
 │   │   │   ├── cache.lua              # Global cache
 │   │   │   ├── cache_keys.lua         # Cache key registry
 │   │   │   ├── version.lua            # Version info
+│   │   │   ├── build.lua              # OHA v2 build stamp (auto-bumped by tools/git-hooks/pre-commit)
+│   │   │   ├── update_check.lua       # FretBots/Buff: chat notice when GitHub has a newer build
 │   │   │   ├── localization.lua       # Localization support
 │   │   │   ├── custom_loader.lua      # Custom settings loader
 │   │   │   └── override_generic/      # Mode override stubs (attack, laning)

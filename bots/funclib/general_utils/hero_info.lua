@@ -94,21 +94,83 @@ function Fu.IsThereCoreNearby(nRadius)
     return false
 end
 
+-- OHA v2: support last-hit etiquette.
+-- A pos 4/5 leaves a last hit to a core (pos 1-3, bot or human) that is next to it and can reach the creep.
+-- It is relaxed, not zero: the support still takes the hits the core can't get (core too far from the creep,
+-- or the core is busy killing another creep at the same moment), plus a random share of the rest
+-- (Customize.Support_LastHit_Share, default 0.2; 0 = none next to a core, 1 = no yielding at all).
+local YIELD_CORE_RADIUS = 1200 -- a core this close to the support counts as being in the lane with it
+local YIELD_CORE_REACH = 350   -- creep within the core's attack range + this = the core can take it
+local DEFAULT_SUPPORT_LH_SHARE = 0.2
+
+function Fu.GetSupportLastHitShare()
+	local share = Fu.Customize and Fu.Customize.Support_LastHit_Share
+	if type(share) ~= 'number' then return DEFAULT_SUPPORT_LH_SHARE end
+	return math.max(0, math.min(1, share))
+end
+
+-- true when `bot` (a pos 4/5) should leave the last hit on `creep` to a nearby core
+function Fu.ShouldYieldLastHitToCore(bot, creep)
+	if bot == nil or bot.isBear or not Fu.IsValid(creep) then return false end
+	local pos = Fu.GetPosition(bot)
+	if pos ~= 4 and pos ~= 5 then return false end
+	local share = Fu.GetSupportLastHitShare()
+	if share >= 1 then return false end
+
+	-- GetUnitList instead of GetTeamMember: it also sees humans and works in LAN per-bot sandboxes
+	local bCoreCanTakeIt = false
+	for _, ally in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES)) do
+		if ally ~= bot
+		and Fu.IsValidHero(ally)
+		and not ally:IsIllusion()
+		and Fu.IsCore(ally)
+		and GetUnitToUnitDistance(bot, ally) <= YIELD_CORE_RADIUS
+		and GetUnitToUnitDistance(ally, creep) <= ally:GetAttackRange() + YIELD_CORE_REACH
+		then
+			-- core is already last-hitting a different creep that dies right now: take this one
+			local coreTarget = ally:GetAttackTarget()
+			local bCoreBusy = coreTarget ~= nil and coreTarget ~= creep
+				and Fu.IsValid(coreTarget) and coreTarget:IsCreep()
+				and coreTarget:GetHealth() <= ally:GetAttackDamage() * 1.5
+			if not bCoreBusy then
+				bCoreCanTakeIt = true
+				break
+			end
+		end
+	end
+	if not bCoreCanTakeIt then return false end
+	if share <= 0 then return true end
+
+	-- one roll per creep, so the bot doesn't flip between "take it" and "leave it" every frame
+	if bot._supportLhRolls == nil then bot._supportLhRolls = setmetatable({}, { __mode = 'k' }) end
+	local roll = bot._supportLhRolls[creep]
+	if roll == nil then
+		roll = RandomFloat(0, 1)
+		bot._supportLhRolls[creep] = roll
+	end
+	return roll >= share
+end
+
+-- OHA v2: used to test Fu.IsCore(bot) instead of the member and return the first member in range,
+-- so core bots treated every ally as "a core" and supports never found one.
 function Fu.GetClosestCore(bot, nRadius)
+	local closest, closestDist = nil, math.huge
 	for i = 1, #GetTeamPlayers( GetTeam() )
 	do
 		local member = GetTeamMember(i)
 		if  member ~= nil
 		and member:IsAlive()
 		and member ~= bot
-		and Fu.IsCore(bot)
-		and GetUnitToUnitDistance(bot, member) <= nRadius
+		and Fu.IsCore(member)
 		and not Fu.IsSuspiciousIllusion(member)
 		then
-			return member
+			local dist = GetUnitToUnitDistance(bot, member)
+			if dist <= nRadius and dist < closestDist then
+				closest, closestDist = member, dist
+			end
 		end
 	end
-	return nil
+	return closest
 end
 
 function Fu.GetClosestAlly(bot, nRadius)

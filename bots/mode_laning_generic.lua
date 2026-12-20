@@ -31,6 +31,16 @@ local isChangePosMessageDone     = false
 
 if Utils.BuggyHeroesDueToValveTooLazy[botName] then local_mode_laning_generic = dofile( GetScriptDirectory().."/funclib/systems/override_generic/mode_laning_generic" ) end
 
+-- OHA v2: pos 4/5 bots use the Think below instead of Valve's built-in laning, which last-hits freely and
+-- steals the core's farm. Ours leaves most last hits to a nearby core (Fu.ShouldYieldLastHitToCore).
+-- Customize.Support_LastHit_Share = 1 restores Valve's laning for supports.
+-- Decided when the script loads, like the pos 1 + human pos 5 case below.
+local function IsSupportYieldingLastHits()
+	local pos = Fu.GetPosition(bot)
+	return (pos == 4 or pos == 5) and Fu.GetSupportLastHitShare() < 1
+end
+local bSupportLaningThink = IsSupportYieldingLastHits()
+
 function GetDesire()
 	if ShouldSkipBotThink(GetBot()) then return 0 end
 	return GetDesireRaw()
@@ -224,7 +234,9 @@ function GetBestLastHitCreep(hCreepList)
 		if Fu.IsValid(creep) and Fu.CanBeAttacked(creep) then
 			local nDelay = Fu.GetAttackProDelayTime(bot, creep)
 			local score = GetCreepScore(creep)
-			if Fu.WillKillTarget(creep, safeDamage, DAMAGE_TYPE_PHYSICAL, nDelay) then
+			if Fu.WillKillTarget(creep, safeDamage, DAMAGE_TYPE_PHYSICAL, nDelay)
+			and not Fu.ShouldYieldLastHitToCore(bot, creep) -- pos 4/5 next to a core (no-op for cores)
+			then
 				if score > bestScore then
 					bestScore = score
 					bestCreep = creep
@@ -286,7 +298,7 @@ local function GetLanePartner()
 	return nil
 end
 
-if local_mode_laning_generic or (Fu.GetPosition(bot) == 1 and Fu.IsPosxHuman(5)) then
+if local_mode_laning_generic or (Fu.GetPosition(bot) == 1 and Fu.IsPosxHuman(5)) or bSupportLaningThink then
 	function Think()
 		local nEnemyTowers = bot:GetNearbyTowers(1200, true)
 
@@ -320,10 +332,12 @@ if local_mode_laning_generic or (Fu.GetPosition(bot) == 1 and Fu.IsPosxHuman(5))
 				end
 			end
 
-			-- Lane partner awareness: supports yield last hits to cores
+			-- Lane partner awareness: supports yield last hits to cores.
+			-- pos 4/5 already skipped the creeps they should leave to a core in GetBestLastHitCreep.
 			local partner = GetLanePartner()
 			if partner == nil
 			or Fu.IsCore(bot)
+			or IsSupportYieldingLastHits()
 			or (not Fu.IsCore(bot) and Fu.IsCore(partner)
 				and (not partner:IsAlive() or GetUnitToUnitDistance(partner, hitCreep) > partner:GetAttackRange() + 400))
 			then

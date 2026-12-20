@@ -147,9 +147,12 @@ function X.Think()
 	if Fu.IsValid(hitCreep) then
 		local isBear = bot.isBear or string.find(bot:GetUnitName(), 'lone_druid_bear')
 		local nLanePartner = Fu.GetLanePartner(bot)
+		local nPos = Fu.GetPosition(bot)
 		if isBear
 		or nLanePartner == nil
 		or Fu.IsCore(bot)
+		-- OHA v2: pos 4/5 already skipped the creeps they should leave to a core (Fu.ShouldYieldLastHitToCore)
+		or ((nPos == 4 or nPos == 5) and Fu.GetSupportLastHitShare() < 1)
 		or (not Fu.IsCore(bot) and Fu.IsCore(nLanePartner)
 			and (not nLanePartner:IsAlive() or not Fu.IsInRange(bot, nLanePartner, 800)))
 		then
@@ -215,7 +218,9 @@ function GetBestLastHitCreep(hCreepList)
 	for _, creep in pairs(hCreepList) do
 		if Fu.IsValid(creep) and Fu.CanBeAttacked(creep) then
 			local nDelay = Fu.GetAttackProDelayTime(bot, creep)
-			if Fu.WillKillTarget(creep, attackDamage, DAMAGE_TYPE_PHYSICAL, nDelay) then
+			if Fu.WillKillTarget(creep, attackDamage, DAMAGE_TYPE_PHYSICAL, nDelay)
+			and not Fu.ShouldYieldLastHitToCore(bot, creep) -- OHA v2: pos 4/5 next to a core
+			then
 				return creep
 			end
 		end

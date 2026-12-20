@@ -3,7 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 install [-Copy]
 #   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 sync
 #   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 uninstall
-#   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 status
+#   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 status      (also checks GitHub for updates)
+#   powershell -ExecutionPolicy Bypass -File oha-v2.ps1 check       (only the GitHub update check)
 #   optional: -Dota "D:\SteamLibrary\steamapps\common\dota 2 beta"
 #
 # Or just double-click install-oha-v2.bat / uninstall-oha-v2.bat.
@@ -16,7 +17,7 @@
 # * uninstall removes v2 and restores the backup.
 
 param(
-    [Parameter(Position = 0)][ValidateSet('install', 'uninstall', 'status', 'sync')][string]$Command = 'status',
+    [Parameter(Position = 0)][ValidateSet('install', 'uninstall', 'status', 'sync', 'check')][string]$Command = 'status',
     [string]$Dota = $env:DOTA_PATH,
     [switch]$Copy
 )
@@ -28,6 +29,12 @@ $V2Bots = Join-Path $RepoDir 'bots'
 $BackupName = 'bots.oha-v2-backup'
 $StateName = '.oha-v2-install'
 $CopyMarker = '.oha-v2-copy'
+$GitHubRepo = 'MathiasEvensen/dota2-oha-v2'
+$GitHubBranch = 'main'
+$BuildRel = 'funclib/systems/build.lua'   # relative to bots\
+# overridable for tests
+$GitHubGitUrl = if ($env:OHA_GITHUB_GIT_URL) { $env:OHA_GITHUB_GIT_URL } else { "https://github.com/$GitHubRepo.git" }
+$GitHubRawUrl = if ($env:OHA_GITHUB_RAW_URL) { $env:OHA_GITHUB_RAW_URL } else { "https://raw.githubusercontent.com/$GitHubRepo/$GitHubBranch/bots/$BuildRel" }
 
 function Find-Dota {
     if ($Dota) {
@@ -88,8 +95,13 @@ function Get-FullDir($path) {
     catch { return $null }
 }
 
-$DotaDir = Find-Dota
-$VScripts = Join-Path $DotaDir 'game\dota\scripts\vscripts'
+if ($Command -eq 'check') {
+    # check works without Dota, it only reads the repo
+    try { $DotaDir = Find-Dota } catch { $DotaDir = $null }
+} else { $DotaDir = Find-Dota }
+if (-not $DotaDir) { $DotaDir = '' }
+# (placeholder path when 'check' runs without Dota; every use of it is guarded by $DotaDir)
+$VScripts = Join-Path $(if ($DotaDir) { $DotaDir } else { $RepoDir }) 'game\dota\scripts\vscripts'
 if (-not $OnWindows) { $VScripts = $VScripts -replace '\\', '/' }
 $Target = Join-Path $VScripts 'bots'
 $Backup = Join-Path $VScripts $BackupName
@@ -145,6 +157,75 @@ function Copy-V2 {
     Set-Content -LiteralPath (Join-Path $Target $CopyMarker) -Value $V2Bots
 }
 
+# build number / date out of a build.lua text
+function Read-Build([string]$text) {
+    if ($text -match '(?m)^\s*build\s*=\s*(\d+)') { return [int]$Matches[1] } else { return $null }
+}
+function Read-BuildDate([string]$text) {
+    if ($text -match "(?m)^\s*date\s*=\s*'([^']*)'") { return $Matches[1] } else { return '?' }
+}
+
+function Invoke-UpdateCheck {
+    $localText = ''
+    $p = Join-Path $V2Bots $BuildRel
+    if (Test-Path -LiteralPath $p) { $localText = [System.IO.File]::ReadAllText($p) }
+    $lb = Read-Build $localText
+    $ld = Read-BuildDate $localText
+    Write-Host "v2 build:  $(if ($null -ne $lb) { $lb } else { '?' }) ($ld)"
+    if ($DotaDir -and (Test-OurCopy)) {
+        $cp = Join-Path $Target $BuildRel
+        $cb = if (Test-Path -LiteralPath $cp) { Read-Build ([System.IO.File]::ReadAllText($cp)) } else { $null }
+        if ($cb -ne $lb) { Write-Warning "the installed copy is build $cb but the repo is build $lb - run: oha-v2.ps1 sync" }
+    }
+
+    # preferred: fetch into the clone, so we can list the exact commits that are missing
+    $remote = $null; $commits = @(); $gitOk = $false
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if ($git -and (Test-Path -LiteralPath (Join-Path $RepoDir '.git'))) {
+        $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            & git -C $RepoDir fetch --quiet $GitHubGitUrl $GitHubBranch 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                $gitOk = $true
+                $remote = (& git -C $RepoDir show "FETCH_HEAD:bots/$BuildRel" 2>$null) -join "`n"
+                $commits = @(& git -C $RepoDir log --no-merges --format='  %h %s' -n 20 HEAD..FETCH_HEAD -- bots install 2>$null)
+            }
+        } catch { } finally { $ErrorActionPreference = $prev }
+    }
+    # fallback (zip download / no git): just the build file
+    if (-not $gitOk) {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            $remote = (Invoke-WebRequest -Uri $GitHubRawUrl -UseBasicParsing -TimeoutSec 15).Content
+        } catch { $remote = $null }
+    }
+    $rb = Read-Build $remote
+    $rd = Read-BuildDate $remote
+    if ($null -eq $rb) {
+        if ($gitOk) { Write-Warning "GitHub ($GitHubRepo, $GitHubBranch) has no build stamp yet - nothing to compare." }
+        else { Write-Warning "could not reach GitHub ($GitHubRepo) - offline? Skipping the update check." }
+        return
+    }
+    Write-Host "GitHub:    build $rb ($rd)   https://github.com/$GitHubRepo"
+
+    $newer = ($null -eq $lb) -or ($rb -gt $lb)
+    if ($newer) {
+        Write-Host ''
+        Write-Host "  UPDATE AVAILABLE: build $rb ($rd), you have build $lb ($ld)" -ForegroundColor Yellow
+        if ($commits.Count -gt 0) { Write-Host '  New commits:'; $commits | ForEach-Object { Write-Host $_ } }
+    } else {
+        if ($rb -lt $lb) { Write-Host "  Your build is newer than GitHub's (unpushed changes?)." }
+        else { Write-Host '  Bot scripts are up to date.' }
+        if ($commits.Count -gt 0) { Write-Host "  Newer commits on GitHub that you don't have:"; $commits | ForEach-Object { Write-Host $_ } }
+    }
+    if ($gitOk -and $commits.Count -gt 0) {
+        Write-Host "  To update:  git -C `"$RepoDir`" pull"
+        if ($DotaDir -and (Test-OurCopy)) { Write-Host '              oha-v2.ps1 sync' }
+    } elseif ($newer) {
+        Write-Host "  To update:  download https://github.com/$GitHubRepo and replace this folder ($RepoDir)"
+    }
+}
+
 function Move-Entry($from, $toName) {
     # Rename-Item on a junction/symlink renames the link itself; the folder it points to stays untouched
     Rename-Item -LiteralPath $from -NewName $toName
@@ -158,7 +239,9 @@ switch ($Command) {
         Write-Host "bots:      $(Describe-Target)"
         if (Test-Exists $Backup) { Write-Host "backup:    $Backup" }
         if (Test-Path -LiteralPath $State) { Get-Content -LiteralPath $State | ForEach-Object { Write-Host "           $_" } }
+        if (-not $env:OHA_NO_UPDATE_CHECK) { Write-Host ''; Invoke-UpdateCheck }
     }
+    'check' { Invoke-UpdateCheck }
     'install' {
         if (-not (Test-Path -LiteralPath (Join-Path $V2Bots 'bot_generic.lua'))) { throw "v2 bots folder not found at $V2Bots" }
         New-Item -ItemType Directory -Force -Path $VScripts | Out-Null

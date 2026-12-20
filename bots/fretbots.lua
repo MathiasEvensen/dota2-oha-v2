@@ -39,6 +39,11 @@ require 'bots.fretbots.roledetermination'
 -- Neutral items
 require 'bots.fretbots.neutralitems'
 require 'bots.fretbots.modifiers.modifier'
+-- OHA v2: tell the players in chat when a newer build is on GitHub (Customize.Check_For_Updates)
+do
+	local ok, err = pcall(function() require('bots.funclib.systems.update_check').Start() end)
+	if not ok then log('[OHA v2] update check failed: %s', tostring(err)) end
+end
 
 -- Instantiate ourself
 if FretBots == nil then

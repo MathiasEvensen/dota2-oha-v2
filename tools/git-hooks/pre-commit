@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Bumps the OHA v2 build stamp (bots/funclib/systems/build.lua) when a commit changes anything under bots/.
+# The in-game update check and `install/oha-v2.sh check` compare this number with the one on GitHub.
+#
+# Enable once per clone:   git config core.hooksPath tools/git-hooks
+# Skip for one commit:     OHA_NO_BUILD_BUMP=1 git commit ...   (or git commit --no-verify)
+set -eu
+[ -z "${OHA_NO_BUILD_BUMP:-}" ] || exit 0
+cd "$(git rev-parse --show-toplevel)"
+f=bots/funclib/systems/build.lua
+[ -f "$f" ] || exit 0
+
+# only when something under bots/ other than the stamp itself is staged
+git diff --cached --name-only -- bots | grep -qvx "$f" || exit 0
+
+get_build() { sed -n 's/^[[:space:]]*build[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1; }
+head_build="$(git show "HEAD:$f" 2>/dev/null | get_build || true)"
+cur="$(get_build < "$f")"
+new=$(( ${head_build:-0} + 1 ))
+# keep a number that was raised by hand
+if [ -n "$cur" ] && [ "$cur" -gt "$new" ]; then new="$cur"; fi
+today="$(date -u +%Y-%m-%d)"
+
+tmp="$f.tmp.$$"
+sed -e "s/^\([[:space:]]*build[[:space:]]*=[[:space:]]*\)[0-9][0-9]*/\1$new/" \
+    -e "s/^\([[:space:]]*date[[:space:]]*=[[:space:]]*\)'[^']*'/\1'$today'/" "$f" > "$tmp"
+mv "$tmp" "$f"
+git add -- "$f"
+echo "[oha-v2] build stamp -> $new ($today)"

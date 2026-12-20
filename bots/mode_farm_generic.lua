@@ -329,7 +329,8 @@ function GetDesireHelper()
 	local nJoin = tTeamPlay.TeamFight_Join or 1
 	local vTeamFightLocation = Fu.GetTeamFightLocation(bot)
 	if vTeamFightLocation ~= nil and nJoin > 0 then
-		local nJoinDist = (Fu.IsCore(bot) and 3200 or 4000) + 800 * math.max(0, nJoin - 1)
+		-- v2 (calmer): was 3200 / 4000, which pulled bots out of the jungle for fights across the map
+		local nJoinDist = (Fu.IsCore(bot) and 2400 or 3000) + 800 * math.max(0, nJoin - 1)
 		if beVeryHighFarmer and bot:GetLevel() < 10 then nJoinDist = 2000 end
 		if GetUnitToLocationDistance(bot, vTeamFightLocation) < nJoinDist then
 			bot._farmExitReason = 'teamfight_nearby'; return BOT_MODE_DESIRE_NONE

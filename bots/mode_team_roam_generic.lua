@@ -344,10 +344,12 @@ function GetDesireHelper()
         target, ShouldHelpWhenCoreIsTargeted = X.ConsiderHelpWhenCoreIsTargeted()
         if ShouldHelpWhenCoreIsTargeted and Fu.IsValidHero(target) then
             local distToTarget = GetUnitToUnitDistance(bot, target)
-            if distToTarget < 3000 or Fu.GetHP(target) < 0.3 then
+            if distToTarget < 2500 or Fu.GetHP(target) < 0.3 then
                 SetStickyTarget(target)
                 targetUnit = target
-                local helpDesire = RemapValClamped(distToTarget, 1000, 4000, 0.85, 0.4)
+                -- v2 (calmer): was 0.85 -> 0.4 over 1000-4000. Protecting a core is still worth a bit more than
+                -- a generic help-ally (0.65 max), but no longer overrides almost every other mode.
+                local helpDesire = RemapValClamped(distToTarget, 1000, 2500, 0.68, 0.4)
                 -- Scale by bot HP: heavily suppress below 50%, zero below 25%
                 return RemapValClamped(nBotHP, 0.25, 0.7, BOT_MODE_DESIRE_NONE, helpDesire)
             end
@@ -364,8 +366,9 @@ function GetDesireHelper()
             SetStickyTarget(target)
             targetUnit = target
             -- v2: was a flat 0.4, which lost against farm (0.6) and push (0.525), so bots kept farming
-            -- next to their dying team mates. Close fights now beat farm/push, far ones still compete.
-            local helpDesire = RemapValClamped(nHelpDist or 3000, 1200, 4500, 0.72, 0.45)
+            -- next to their dying team mates. Close fights beat farm/push (but stay at Valve's attack
+            -- level, 0.65), far ones drop below push/farm so bots don't cross the map for every skirmish.
+            local helpDesire = RemapValClamped(nHelpDist or 2500, 1000, 2500, 0.65, 0.4)
             -- Scale by bot HP: suppress below 50%, zero below 30%
             return RemapValClamped(nBotHP, 0.3, 0.7, BOT_MODE_DESIRE_NONE, helpDesire)
         end
@@ -619,8 +622,12 @@ function GetDesireHelper()
 end
 
 function X.GetLastHitCreep()
+	local nPos = Fu.GetPosition(bot)
+	-- pos 4/5 decide per creep below (Fu.ShouldYieldLastHitToCore). With Support_LastHit_Share = 1 they
+	-- keep the old blanket rule (no last hits at all with a core within 800).
+	local bSupport = (nPos == 4 or nPos == 5) and Fu.GetSupportLastHitShare() < 1
 	if Fu.IsRetreating(bot)
-	or (not Fu.IsCore(bot) and Fu.IsThereCoreNearby(800))
+	or (not bSupport and not Fu.IsCore(bot) and Fu.IsThereCoreNearby(800))
 	or Fu.IsInTeamFight(bot, 1200)
 	then
 		return nil
@@ -637,6 +644,7 @@ function X.GetLastHitCreep()
 		then
 			local nDelay = Fu.GetAttackProDelayTime(bot, creep)
 			if Fu.WillKillTarget(creep, bot:GetAttackDamage()-1, DAMAGE_TYPE_PHYSICAL, nDelay)
+			and not (bSupport and Fu.ShouldYieldLastHitToCore(bot, creep))
 			and (#nEnemyTowers == 0 or (Fu.IsValidBuilding(nEnemyTowers[1]) and not Fu.IsInRange(creep, nEnemyTowers[1], 750)))
 			then
 				local nInRangeAlly = Fu.GetAlliesNearLoc(creep:GetLocation(), 1000)
@@ -677,7 +685,8 @@ function ConsiderHelpAlly()
     local nJoin = tp.TeamFight_Join or 1
     if nJoin <= 0 then return nil, false end
 
-    local nRadius = 3500 + 1000 * math.max(0, nJoin - 1)
+    -- v2 (calmer): 2500 for supports, 2000 for cores (1600 in lane), +800 per TeamFight_Join step above 1
+    local nRadius = (Fu.IsCore(bot) and 2000 or 2500) + 800 * math.max(0, nJoin - 1)
     if Fu.IsCore(bot) and Fu.IsInLaningPhase() then nRadius = 1600 end
     local nModeDesire = bot:GetActiveModeDesire()
     if Fu.IsGoingOnSomeone(bot) or (Fu.IsRetreating(bot) and nModeDesire > 0.7) then
@@ -687,20 +696,30 @@ function ConsiderHelpAlly()
     local bestEnemy, bestAllyDist = nil, math.huge
     for i = 1, #GetTeamPlayers(GetTeam()) do
         local ally = GetTeamMember(i)
+        local nDistToAlly = ally ~= nil and GetUnitToUnitDistance(bot, ally) or math.huge
         if ally ~= nil and ally ~= bot and Fu.IsValidHero(ally) and ally:IsAlive()
-        and GetUnitToUnitDistance(bot, ally) <= nRadius
+        and nDistToAlly <= nRadius
         then
             local nInRangeAlly = Fu.GetAlliesNearLoc(ally:GetLocation(), 1200)
             local nInRangeEnemy = Fu.GetEnemiesNearLoc(ally:GetLocation(), 1600)
             -- Risk check: with us joining, the fight must not be hopeless
-            if #nInRangeEnemy > 0 and #nInRangeEnemy <= #nInRangeAlly + 1 then
+            local bWorthIt = #nInRangeEnemy > 0 and #nInRangeEnemy <= #nInRangeAlly + 1
+            -- Already covered: enough allies are there, don't send everyone from far away
+            if bWorthIt and nDistToAlly > 1600 and #nInRangeAlly >= #nInRangeEnemy + 2 then
+                bWorthIt = false
+            end
+            -- A real fight, not a poke: the ally is hurt, or several enemies are on it
+            local bRealFight = Fu.GetHP(ally) < 0.7 or #nInRangeEnemy >= 2
+            if bWorthIt then
                 for _, enemyHero in pairs(nInRangeEnemy) do
                     if Fu.IsValidHero(enemyHero)
                     and GetUnitToUnitDistance(enemyHero, ally) <= 1600
-                    and (enemyHero:GetAttackTarget() == ally
-                        or Fu.IsChasingTarget(enemyHero, ally)
-                        or ally:WasRecentlyDamagedByHero(enemyHero, 2.5)
-                        or (Fu.IsGoingOnSomeone(ally) and Fu.GetProperTarget(ally) == enemyHero))
+                    and ((bRealFight
+                            and (enemyHero:GetAttackTarget() == ally
+                                or Fu.IsChasingTarget(enemyHero, ally)
+                                or ally:WasRecentlyDamagedByHero(enemyHero, 2.0)))
+                        -- follow an ally's own initiation only when we're close by
+                        or (nDistToAlly <= 1600 and Fu.IsGoingOnSomeone(ally) and Fu.GetProperTarget(ally) == enemyHero))
                     then
                         local d = GetUnitToUnitDistance(bot, ally)
                         if d < bestAllyDist then
@@ -1856,7 +1875,11 @@ function X.ConsiderHelpWhenCoreIsTargeted()
     if Fu.GetHP(bot) < 0.4 then return nil, false end
     if bot:WasRecentlyDamagedByAnyHero(2.0) and Fu.GetHP(bot) < 0.55 then return nil, false end
 
-    local nRadius = 3500
+    local tp = Customize.TeamPlay or {}
+    local nJoin = tp.TeamFight_Join or 1
+    if nJoin <= 0 then return nil, false end
+    -- v2 (calmer): was 3500 for everyone; same radius as help-ally now
+    local nRadius = (Fu.IsCore(bot) and 2000 or 2500) + 800 * math.max(0, nJoin - 1)
     local nModeDesire = bot:GetActiveModeDesire()
     local nClosestCore = Fu.GetClosestCore(bot, nRadius)
 
@@ -1870,6 +1893,10 @@ function X.ConsiderHelpWhenCoreIsTargeted()
 
         -- Risk check: don't walk into outnumbered fights
         if #nInRangeEnemy > #nInRangeAlly + 1 then return nil, false end
+        -- v2: a poke on a healthy core is not a fight; and if the core already has plenty of
+        -- company, bots that are far away keep doing what they're doing
+        if Fu.GetHP(nClosestCore) >= 0.7 and #nInRangeEnemy < 2 then return nil, false end
+        if GetUnitToUnitDistance(bot, nClosestCore) > 1600 and #nInRangeAlly >= #nInRangeEnemy + 2 then return nil, false end
 
         for _, enemyHero in pairs(nInRangeEnemy) do
             if  Fu.IsValidHero(enemyHero)

@@ -80,6 +80,10 @@ Customize.Allow_Trash_Talk = true
 -- To allow bots response with GPT generated text to your chats in global channel. Disable Allow_Trash_Talk can disable this.
 Customize.Allow_AI_GPT_Response = false -- OHA v2: the AI chat backend (external server) is removed; this has no effect
 
+-- OHA v2: when FretBots or Buff is loaded, check GitHub (MathiasEvensen/dota2-oha-v2) for a newer build and print
+-- a chat notice with the latest changes at pre-game. It makes two anonymous GET requests and sends nothing. false = off.
+Customize.Check_For_Updates = true
+
 -- Set the level of bots' trash talks. Disable Allow_Trash_Talk can disable this.
 -- 1 => no trash talks from ally bots, no taunt from enemy after it gets a kill. 2 => ally bots also trash talk to you, allow taunt from enemy after it gets a kill.
 Customize.Trash_Talk_Level = 1
@@ -151,12 +155,18 @@ Customize.Humanize = {
 }
 
 -- [OHA v2] Team play tuning. 1 = OHA v2 default.
--- Higher TeamFight_Join makes bots abandon farm/lane sooner to help nearby fights (0 disables the v2 logic).
+-- Higher TeamFight_Join makes bots abandon farm/lane sooner to help nearby fights: every step above 1 adds 800 to the
+-- help / join radius (2 or 3 = more eager). 0 disables the v2 logic.
 Customize.TeamPlay = {
     TeamFight_Join = 1,
     -- After this game minute cores stop solo-farming far away from the team when objectives are up.
     Group_Up_Minute = 22,
 }
+
+-- [OHA v2] Pos 4/5 bots leave last hits to a core (pos 1-3, bot or human) standing next to them.
+-- They still take the creeps the core can't reach, or that die while the core is last-hitting another creep.
+-- Of the rest they take this share (0.2 = about 1 in 5). 0 = none, 1 = off (Valve's default laning for supports).
+Customize.Support_LastHit_Share = 0.2
 
 return Customize
 
