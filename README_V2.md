@@ -80,10 +80,23 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
   be interrupted, because they last longer than the delay.
 * An enemy hero that has just come out of the fog, or just blinked, stays hidden from `GetNearbyHeroes` and `GetUnitList`
   for one reaction time.
-* The delay depends on the lobby difficulty: Passive/Easy 0.40 s, Medium 0.32 s, Hard 0.26 s, Unfair 0.21 s. A random jitter of
+* The delay depends on the lobby difficulty: Passive/Easy 0.45 s, Medium 0.37 s, Hard 0.31 s, Unfair 0.26 s. A random jitter of
   −0.05 to +0.08 s is added each time. You can change this in `Customize.Humanize` in `bots/customize/general.lua`.
+* **Decision time:** a spell or item on an enemy hero (Hex, stuns, silences, skillshots aimed at a hero) goes out only after the
+  bot has wanted it for one more reaction time. Shadow Shaman no longer hexes on the first frame you walk into range. Spells on
+  creeps and casts away from enemies (escapes) are not delayed. `DecisionTime = false` turns this off.
 * **Fog of war:** `GetUnitToUnitDistance`, `GetUnitToLocationDistance` and `GetExtrapolatedLocation` no longer give the real
   position of an enemy hidden in fog. Before, a cached handle let bots track heroes through the fog.
+  Attack and move orders on an enemy hero the bot can't see now go to the place it was last seen, and spells on it are
+  not cast. Before, the engine walked the bot straight to the hero's real position through the fog.
+* **High ground:** if an enemy hero is in range of some of our units but all of them stand lower (and none has flying
+  vision), the hero counts as unseen: it's left out of `CanBeSeen`, the hero lists and the last-seen info. Ward, tower or
+  ally vision on its level, Dust and similar reveals, and standing right next to it still show it. `HighGroundVision = false`
+  turns this off.
+* **Illusions:** `IsIllusion()` and the illusion modifiers on an enemy only give away a copy once the team has a clue which
+  unit is the real hero: it was alone and they followed it with their eyes since then, or it cast a spell or used an item.
+  Blinks, Doppelganger, Manta, losing it in the fog, and (60% of the time) a new copy appearing right next to it make them
+  lose track. Until then every Phantom Lancer copy looks real. `IllusionGuessing = false` restores the old all-knowing behaviour.
 
 ### Team play
 * Farm mode now gives way to a team fight nearby for **cores too**. Before, cores ignored fights until level 18. The join radius is
@@ -106,7 +119,7 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
   It finishes nearly dead ones, keeps hitting creeps, or walks to an ally or its lane. Dangerous illusions (> 35% of its HP
   in 5 s) are still fought.
 * Full description of how bots join, stay in and leave fights: [docs/TEAM_FIGHTS.md](docs/TEAM_FIGHTS.md).
-* After `Group_Up_Minute` (default 22), farm desire goes down over time, and bots group up as soon as 3 allies are pushing or
+* After `Group_Up_Minute` (default 22), farm desire goes down over time (to 95% at first and 80% after 15 more minutes), and bots group up as soon as 3 allies are pushing or
   doing Roshan or Tormentor.
 * **Supports stop stealing the core's last hits.** Pos 4/5 bots used Valve's built-in laning, which last-hits freely, and the
   team-roam last-hit grab only held back when `GetTeamMember` could see the core. That call only returns the bot itself in
@@ -115,6 +128,17 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
   it and the creep is within the core's attack range + 350. It still takes the hit when the core is out of reach or busy
   killing another creep at the same moment, and it takes a random share of the rest (`Customize.Support_LastHit_Share`,
   default 0.2; 0 = none, 1 = old behavior). Denies and harass are unchanged.
+
+### Wisdom Shrines and Watchers (`bots/funclib/systems/map_objectives.lua`)
+* Bots hardly ever took them. The team-roam "unstuck" logic pulled any bot out of Valve's wisdom shrine mode after 5 seconds,
+  long before it could walk there. It now only steps in when the bot hasn't moved for 8 seconds or has been in that mode for a minute.
+* On top of Valve's own modes, the roam/outpost mode now sends bots itself. At every 7:00 one bot per team (supports first, then
+  the offlaner; cores only if no one else is close) walks to our side's Wisdom Shrine and stands there for the countdown.
+  It takes the enemy one only when close and no enemies were seen there. It gives up when enemies show up, when it gets hurt, or
+  after 75 s.
+* A bot close to a Watcher that isn't ours, with no enemies around, channels it (supports from further away). Watchers near
+  enemy towers are skipped.
+* Fixed: a bot in Valve's watcher mode far from the Tormentor teleported toward the Tormentor.
 
 ### Stuck bots
 * Every `Action_Move*` call now records the bot's destination. If a bot keeps trying to reach a far point but hardly moves
@@ -136,11 +160,12 @@ On low votes, several bonuses grew with game time no matter which difficulty you
 `f = difficulty / 5`, limited to 0.1–1. Difficulty 5 and higher are unchanged.
 
 * Base mana regen used to grow with no limit, to about 10 mana/s at 40 minutes even on difficulty 1. It now grows `f` times as fast and
-  is capped at `2 + 6f`.
+  is capped at `(2 + 6f) * 1.15`.
 * The rubber band on the human kill lead (dynamic difficulty: GPM base, increment and cap, death-bonus chance and stats) is scaled by `f`,
   and starts at a bigger kill lead.
 * Death-award caps are scaled by `max(0.2, f)`, chances by `0.5 + 0.5f`, and bots get at most 1 award per death below difficulty 3.
-* The GPM/XPM catch-up clamp grows `f` times as fast. After minute 25, per-minute gold and XP catch-up shrinks by up to 48% on difficulty 1.
+* The GPM/XPM catch-up clamp grows `min(1, 1.15f)` times as fast. After minute 30, per-minute gold and XP catch-up shrinks by up to 32% on
+  difficulty 1 (over 20 minutes). The first version tapered from minute 25 by up to 48%, and bots hit a wall late.
 * Neutral item timings are pulled toward the real game timings.
 * Fixed a bug where dynamic difficulty read an undefined global `victim` and threw an error on every bot death. Because of that,
   death bonuses never ran.
@@ -178,5 +203,7 @@ To turn it off, set `Customize.Check_For_Updates = false`.
 * `tools/test_illusions_defend.lua`: offline test of the illusion-ignore rule and the defend-priority helpers.
 * `tools/test_humanizer.lua`: offline unit test of the reaction-time module with a mocked bot API
   (`luajit tools/test_humanizer.lua`).
+* `tools/test_humanizer_v2.lua`: high ground vision, orders on unseen heroes, decision time and illusion guessing.
+* `tools/test_map_objectives.lua`: wisdom shrine / watcher assignment and actions.
 * `tools/lowercase_paths.py`: the migration that lowercased all paths (safe to run again).
 * `git remote upstream` points to forest0xia/dota2bot-OpenHyperAI. The v2 work is on the `v2` branch.

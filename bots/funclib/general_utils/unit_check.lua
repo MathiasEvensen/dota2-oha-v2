@@ -42,9 +42,13 @@ end
 
 function Fu.IsSuspiciousIllusion( npcTarget )
 	if npcTarget == nil or npcTarget:IsNull() then return false end
-	if npcTarget.is_suspicious_illusion ~= nil then
+	-- allies: cached for good. Enemies: per frame only, what the team knows about an enemy illusion
+	-- changes over time (see funclib/systems/humanizer.lua)
+	if npcTarget.is_suspicious_illusion ~= nil
+	and (npcTarget._suspFrame == nil or npcTarget._suspFrame == GameTime()) then
 		return npcTarget.is_suspicious_illusion
 	end
+	npcTarget._suspFrame = nil
 	if not npcTarget:CanBeSeen() then
 		-- v2: don't cache this: an illusion first looked at while in the fog stayed "real" forever
 		return false
@@ -77,8 +81,11 @@ function Fu.IsSuspiciousIllusion( npcTarget )
 		return npcTarget.is_suspicious_illusion
 	elseif npcTarget:GetTeam() == GetOpposingTeam()
 	then
+		npcTarget._suspFrame = GameTime()
 
-		if npcTarget:HasModifier( 'modifier_illusion' )
+		-- IsIllusion / the illusion modifiers only report an enemy illusion once the team can tell
+		if npcTarget:IsIllusion()
+		or npcTarget:HasModifier( 'modifier_illusion' )
 		or npcTarget:HasModifier( 'modifier_darkseer_wallofreplica_illusion' )
 		or npcTarget:HasModifier( 'modifier_phantom_lancer_doppelwalk_illusion' )
 		or npcTarget:HasModifier( 'modifier_phantom_lancer_juxtapose_illusion' )
@@ -98,11 +105,7 @@ function Fu.IsSuspiciousIllusion( npcTarget )
 			return true
 		end
 
-		if GetHeroLevel( tID ) > npcTarget:GetLevel()
-		then
-			npcTarget.is_suspicious_illusion = true
-			return true
-		end
+		-- (no level check: copies show the same level as the hero, a human can't tell them apart by it)
 		--[[
 		if GetSelectedHeroName( tID ) ~= "npc_dota_hero_morphling"
 			and GetSelectedHeroName( tID ) ~= npcTarget:GetUnitName()

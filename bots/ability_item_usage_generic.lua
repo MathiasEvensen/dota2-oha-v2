@@ -5342,7 +5342,9 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 	end
 
 	--Tormentor
-	if (bot:GetActiveMode() == BOT_MODE_SIDE_SHOP or bot:GetActiveMode() == BOT_MODE_WATCHER)
+	-- v2: BOT_MODE_WATCHER is also Valve's own "go take a watcher" mode: only TP when we really are doing Tormentor
+	if (bot:GetActiveMode() == BOT_MODE_SIDE_SHOP
+		or (bot:GetActiveMode() == BOT_MODE_WATCHER and bot.tormentor_state == true))
 	and nEnemyCount == 0
 	and (not Fu.IsInTeamFight(bot, 1200)
 		or not Fu.IsGoingOnSomeone(bot)

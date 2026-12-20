@@ -371,7 +371,7 @@ Located in `mode_*_generic.lua` files:
 | `mode_roshan_generic.lua`    | Roshan hunt                    |
 | `mode_rune_generic.lua`      | Rune pickup                    |
 | `mode_ward_generic.lua`      | Ward placement                 |
-| `mode_outpost_generic.lua`   | Outpost control                |
+| `mode_outpost_generic.lua`   | Outpost control, roaming, wisdom shrines / watchers (`funclib/systems/map_objectives.lua`) |
 
 These files generally don't need updating for item/ability patches, only for game mechanic changes (e.g., timing changes, map changes).
 

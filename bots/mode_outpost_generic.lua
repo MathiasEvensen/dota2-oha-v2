@@ -1,5 +1,6 @@
 local Fu = require( GetScriptDirectory()..'/funclib/func_utils')
 local Customize = require( GetScriptDirectory()..'/funclib/systems/custom_loader' )
+local MapObjectives = require( GetScriptDirectory()..'/funclib/systems/map_objectives' )
 
 local bot = GetBot()
 local botName = bot:GetUnitName()
@@ -58,6 +59,8 @@ local ClosestOutpostDist = 10000
 local IsEnemyTier2Down = false
 local hAbilityCapture = bot:GetAbilityByName('ability_capture')
 local bOutpostActive = false
+-- v2: wisdom shrines / watchers (funclib/systems/map_objectives.lua)
+local bObjectiveActive = false
 
 local _roamReason = 'none'
 local _lastRoamLog = 0
@@ -76,6 +79,7 @@ function GetDesire()
 end
 
 function GetDesireHelper()
+	bObjectiveActive = false
 	botName = bot:GetUnitName()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end
 
@@ -220,11 +224,28 @@ function GetDesireHelper()
 		return nOutpostDesire
 	end
 
+	----------
+	-- Wisdom shrine / watcher
+	----------
+	local nObjectiveDesire = MapObjectives.GetDesire(bot)
+	if nObjectiveDesire > 0 then
+		bObjectiveActive = true
+		_roamReason = 'map_objective'
+		return nObjectiveDesire
+	end
+
 	return BOT_MODE_DESIRE_NONE
 end
 
 function Think()
+	-- watcher channel: let it run (map_objectives only records it)
+	if bObjectiveActive and bot:IsChanneling() then
+		MapObjectives.Think(bot)
+		return
+	end
     if Fu.CanNotUseAction(bot) then return end
+
+	if bObjectiveActive and MapObjectives.Think(bot) then return end
 
 	-- Outpost capture action
 	if bOutpostActive and ClosestOutpost ~= nil then
@@ -1204,6 +1225,8 @@ function OnEnd()
 	ClosestOutpost = nil
 	ClosestOutpostDist = 10000
 	bOutpostActive = false
+	bObjectiveActive = false
+	MapObjectives.OnEnd(bot)
 	if shouldGoBackToFountain and IsInHealthyState() then
 		shouldGoBackToFountain = false
 	end

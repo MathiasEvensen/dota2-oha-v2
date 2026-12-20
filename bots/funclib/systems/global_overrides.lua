@@ -814,6 +814,11 @@ for _, sMove in ipairs({'Action_MoveToLocation', 'Action_MoveDirectly', 'Action_
 	end
 end
 
+-- raw engine functions for the humanizer (it needs the truth to decide what a human could know)
+_G.OHA_RawGetLocation = originalGetLocation
+_G.OHA_RawHasModifier = originalHasModifier
+_G.OHA_RawIsIllusion = originalIsIllusion
+
 -- OHA v2: human-like reaction times (wraps the overrides above, enemy units only)
 local okHumanizer, errHumanizer = pcall(require, GetScriptDirectory()..'/funclib/systems/humanizer')
 if not okHumanizer then print('[OHA v2] humanizer failed to load: '..tostring(errHumanizer)) end

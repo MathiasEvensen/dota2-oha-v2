@@ -3,6 +3,6 @@
 -- (enable once per clone: git config core.hooksPath tools/git-hooks).
 -- Keep the two assignments below on their own lines: the hook, installer and in-game check parse them.
 return {
-	build = 2,
+	build = 3,
 	date = '2026-12-20',
 }

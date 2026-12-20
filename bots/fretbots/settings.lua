@@ -163,8 +163,10 @@ function Settings:ApplyDifficultyProfile(difficulty)
 	local f = math.max(0.1, math.min(1, (difficulty or 0) / 5))
 	Settings.lowDifficultyFactor = f
 
-	Settings.gpm.perMinuteScale = base.gpmPerMinuteScale * f
-	Settings.xpm.perMinuteScale = base.xpmPerMinuteScale * f
+	-- catch-up clamps grow per minute: give them ~15% more room (never above the original tuning)
+	local fGrowth = math.min(1, f * 1.15)
+	Settings.gpm.perMinuteScale = base.gpmPerMinuteScale * fGrowth
+	Settings.xpm.perMinuteScale = base.xpmPerMinuteScale * fGrowth
 
 	local capScale = math.max(0.2, f)
 	for k, v in pairs(base.awardCap) do
@@ -195,13 +197,14 @@ function Settings:ApplyDifficultyProfile(difficulty)
 	print(msg)
 end
 
--- Late game taper for low difficulties: per-minute gold/xp catch-up is reduced after 25 min.
+-- Late game taper for low difficulties: per-minute gold/xp catch-up is reduced after 30 min.
+-- (was: from 25 min, up to 60% of the gap; bots hit a wall late, so now from 30 min and up to 40%)
 function Settings:GetLateGameTaper()
 	local f = Settings.lowDifficultyFactor or 1
 	if f >= 1 then return 1 end
 	local minutes = Utilities:GetTime() / 60
-	local t = math.max(0, math.min(1, (minutes - 25) / 20))
-	return 1 - (1 - f) * t * 0.6
+	local t = math.max(0, math.min(1, (minutes - 30) / 20))
+	return 1 - (1 - f) * t * 0.4
 end
 
 -- Sets difficulty value

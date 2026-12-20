@@ -146,12 +146,20 @@ Customize.ThinkLess = 1;
 -- Bots no longer react on the very same frame an enemy starts casting / channeling, or the frame an
 -- enemy hero steps out of the fog. They need `ReactionTime` seconds (+ a little random jitter) first.
 -- That keeps channel interrupts possible, but stops "silence before the cast animation even started".
--- ReactionTime = nil uses the lobby bot difficulty: Passive/Easy 0.40s, Medium 0.32s, Hard 0.26s, Unfair 0.21s.
+-- ReactionTime = nil uses the lobby bot difficulty: Passive/Easy 0.45s, Medium 0.37s, Hard 0.31s, Unfair 0.26s.
 Customize.Humanize = {
     Enable = true,
     ReactionTime = nil,     -- e.g. 0.25 to force a fixed base reaction time (seconds)
     Jitter = { -0.05, 0.08 },  -- random spread added to every reaction (seconds)
     FogReaction = true,     -- also delay reactions to enemy heroes that just became visible
+    -- Spells on enemy heroes (hex, stuns, ...) go out after a decision delay instead of the very first frame
+    -- the bot wants them. true = same as the reaction time, a number = fixed seconds, false = off.
+    DecisionTime = true,
+    -- Enemy heroes up a cliff that only our lower units are "looking" at count as unseen.
+    HighGroundVision = true,
+    -- Bots only know which Phantom Lancer / Naga / Manta copy is the real hero from clues (it casts a
+    -- spell, or they followed it since it was alone). false = they always know (old behaviour).
+    IllusionGuessing = true,
 }
 
 -- [OHA v2] Team play tuning. 1 = OHA v2 default.

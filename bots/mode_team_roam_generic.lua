@@ -234,13 +234,30 @@ function GetDesire()
     local activeMode = bot:GetActiveMode()
     -- Pre-horn shopping is normal — never preempt it. This unstuck mechanism
     -- must not fire before DotaTime > 0 or it will yank bots out of the shop.
-    if DotaTime() > 0 and (
-       activeMode == BOT_MODE_ITEM
-    or (BOT_MODE_WISDOM_SHRINE and activeMode == BOT_MODE_WISDOM_SHRINE)
-    or (BOT_MODE_LOTUS_POOL and activeMode == BOT_MODE_LOTUS_POOL))
-    then
-        if bot._stuckModeTime == nil then bot._stuckModeTime = DotaTime() end
-        if DotaTime() - bot._stuckModeTime > 5 then
+    local bObjectiveMode = (BOT_MODE_WISDOM_SHRINE and activeMode == BOT_MODE_WISDOM_SHRINE)
+        or (BOT_MODE_LOTUS_POOL and activeMode == BOT_MODE_LOTUS_POOL)
+    if DotaTime() > 0 and (activeMode == BOT_MODE_ITEM or bObjectiveMode) then
+        local now = DotaTime()
+        if bot._stuckModeTime == nil then
+            bot._stuckModeTime = now
+            bot._stuckModeLoc = bot:GetLocation()
+            bot._stuckModeMoveTime = now
+        end
+        local bStuck
+        if bObjectiveMode then
+            -- v2: walking to a wisdom shrine / lotus pool takes far longer than 5 s (that cut-off pulled
+            -- every bot back to lane before it got there). Stuck = not moving for 8 s, or 60 s in total.
+            local vLoc = bot:GetLocation()
+            if bot._stuckModeLoc == nil or vLoc == nil or bot:IsChanneling()
+            or Fu.GetDistance(vLoc, bot._stuckModeLoc) > 150 then
+                bot._stuckModeLoc = vLoc
+                bot._stuckModeMoveTime = now
+            end
+            bStuck = (now - bot._stuckModeMoveTime > 8) or (now - bot._stuckModeTime > 60)
+        else
+            bStuck = now - bot._stuckModeTime > 5
+        end
+        if bStuck then
             bot._stuckUnsticking = true
             local enemies = bot:GetNearbyHeroes(1200, true, BOT_MODE_NONE) or {}
             if #enemies > 0 then
