@@ -94,11 +94,25 @@ For full details, setup options, and troubleshooting: [Enhanced Mode Guide](http
 
 | What | Where |
 |---|---|
-| General settings (picks, bans, names, roles) | [Customize/general.lua](bots/Customize/general.lua) |
-| Per-hero settings (items, skills) | [Customize/hero/viper.lua](bots/Customize/hero/viper.lua) |
-| FretBots difficulty tuning | [FretBots/SettingsDefault.lua](bots/FretBots/SettingsDefault.lua) |
+| General settings (picks, bans, names, roles, scaling, reactions) | [customize/general.lua](bots/customize/general.lua) |
+| Per-hero settings (items, skills) | [customize/hero/viper.lua](bots/customize/hero/viper.lua) |
+| FretBots difficulty tuning | [fretbots/settingsdefault.lua](bots/fretbots/settingsdefault.lua) |
 
-**Permanent customization** (survives Workshop updates): Copy the `Customize` folder to `<Steam/steamapps/common/dota 2 beta/game/dota/scripts/vscripts/game/Customize>`.
+**Permanent customization** (survives updates): copy `bots/customize/general.lua` to `<Steam/steamapps/common/dota 2 beta/game/dota/scripts/vscripts/game/customize_v2/general.lua>`.
+
+### Bot scaling
+
+`Customize.Scaling` in [customize/general.lua](bots/customize/general.lua) sets how the bots scale over the game:
+
+| Value | What it does |
+|---|---|
+| `'current'` (default) | FretBots bonuses only stop when the bots lead in both buildings and net worth. Cores keep farming longer late. |
+| `'previous'` | OHA v2 before the late-game fix: bonuses stop once the bots have destroyed enough of your towers, so they can fall off late. |
+| `'original'` | Upstream Open Hyper AI scaling: the same bonuses on every difficulty vote, no v2 limits. |
+
+This only changes the bonuses and late farming. The human-like limits (reaction time, decision time before spells, no seeing
+through fog or up cliffs, guessing the real Phantom Lancer) apply with every value. They have their own settings in
+`Customize.Humanize`. Details: [README_V2.md](README_V2.md).
 
 ---
 
