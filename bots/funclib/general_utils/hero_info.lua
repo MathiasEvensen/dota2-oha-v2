@@ -99,9 +99,15 @@ end
 -- It is relaxed, not zero: the support still takes the hits the core can't get (core too far from the creep,
 -- or the core is busy killing another creep at the same moment), plus a random share of the rest
 -- (Customize.Support_LastHit_Share, default 0.2; 0 = none next to a core, 1 = no yielding at all).
-local YIELD_CORE_RADIUS = 1200 -- a core this close to the support counts as being in the lane with it
-local YIELD_CORE_REACH = 350   -- creep within the core's attack range + this = the core can take it
+local YIELD_CORE_RADIUS = 1600 -- a core this close to the support counts as being in the lane with it
+local YIELD_CORE_REACH = 650   -- creep within the core's attack range + this = the core can take it
+                               -- (was 350: an offlaner standing a bit back lost its creeps to the pos 4)
 local DEFAULT_SUPPORT_LH_SHARE = 0.2
+-- the support's share is handed out as "free" last hits on a timer instead of a dice roll per creep
+-- (per-creep rolls got re-rolled whenever the engine handed out a new handle for the same creep, so a
+-- support that waited long enough near a dying creep took it almost every time). About 8 last hits per
+-- minute in a lane -> one free one every 7.5 / share seconds.
+local FREE_LH_WINDOW = 1.2 -- seconds the support may finish the creep it got
 
 function Fu.GetSupportLastHitShare()
 	local share = Fu.Customize and Fu.Customize.Support_LastHit_Share
@@ -141,14 +147,17 @@ function Fu.ShouldYieldLastHitToCore(bot, creep)
 	if not bCoreCanTakeIt then return false end
 	if share <= 0 then return true end
 
-	-- one roll per creep, so the bot doesn't flip between "take it" and "leave it" every frame
-	if bot._supportLhRolls == nil then bot._supportLhRolls = setmetatable({}, { __mode = 'k' }) end
-	local roll = bot._supportLhRolls[creep]
-	if roll == nil then
-		roll = RandomFloat(0, 1)
-		bot._supportLhRolls[creep] = roll
+	local now = DotaTime()
+	if bot._supportLhFreeUntil ~= nil and now < bot._supportLhFreeUntil then return false end
+	if bot._supportLhNext == nil then
+		bot._supportLhNext = now + (7.5 / share) * RandomFloat(0.5, 1.0)
 	end
-	return roll >= share
+	if now >= bot._supportLhNext then
+		bot._supportLhFreeUntil = now + FREE_LH_WINDOW
+		bot._supportLhNext = now + (7.5 / share) * RandomFloat(0.7, 1.3)
+		return false
+	end
+	return true
 end
 
 -- OHA v2: used to test Fu.IsCore(bot) instead of the member and return the first member in range,

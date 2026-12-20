@@ -9,8 +9,10 @@ function GetUnitToUnitDistance(a, b)
 	local dx, dy = a.x - b.x, a.y - b.y
 	return math.sqrt(dx * dx + dy * dy)
 end
-local nextRoll = 0.5
+local nextRoll = 1.0
 function RandomFloat() return nextRoll end
+local now = 100
+function DotaTime() return now end
 
 local function Unit(t)
 	t.alive = t.alive ~= false
@@ -43,23 +45,38 @@ local pos4 = Unit { pos = 4, hero = true, x = 50, y = 50 }
 local creep = Unit { creep = true, x = 300, y = 0, hp = 40 }
 allies = { support, carry, pos4 }
 
-nextRoll = 0.5
-check(Fu.ShouldYieldLastHitToCore(support, creep) == true, 'support next to carry leaves the creep (roll 0.5 >= share 0.2)')
+-- share 0.2: one free last hit every 7.5 / 0.2 = 37.5 s (first one after 0.5-1.0 x that)
+check(Fu.ShouldYieldLastHitToCore(support, creep) == true, 'support next to carry leaves the creep')
 check(Fu.ShouldYieldLastHitToCore(carry, creep) == false, 'cores never yield')
-
+now = 120
+check(Fu.ShouldYieldLastHitToCore(support, creep) == true, 'still no free last hit after 20 s')
+now = 138
 local creep2 = Unit { creep = true, x = 300, y = 0, hp = 40 }
-nextRoll = 0.1
-check(Fu.ShouldYieldLastHitToCore(support, creep2) == false, 'roll below the share: support takes it')
-nextRoll = 0.9
-check(Fu.ShouldYieldLastHitToCore(support, creep2) == false, 'roll is remembered per creep (no flicker)')
-check(Fu.ShouldYieldLastHitToCore(support, creep) == true, 'first creep keeps its own roll')
+check(Fu.ShouldYieldLastHitToCore(support, creep2) == false, 'after ~37 s the support gets one')
+now = 138.8
+check(Fu.ShouldYieldLastHitToCore(support, creep2) == false, 'and may finish it (no flicker)')
+now = 139.5
+check(Fu.ShouldYieldLastHitToCore(support, creep) == true, 'then it yields again')
+local nTaken = 0
+for t = 140, 440, 0.5 do
+	now = t
+	if not Fu.ShouldYieldLastHitToCore(support, creep) then nTaken = nTaken + 1 end
+end
+check(nTaken >= 8 * 2 and nTaken <= 10 * 3, 'about 8 free windows in 5 minutes (' .. nTaken .. ' frames)')
+now = 1000
+-- rest of the test: no free last hit due
+support._supportLhNext = 1e9
+support._supportLhFreeUntil = nil
 
 local farCreep = Unit { creep = true, x = -900, y = 0 }
 check(Fu.ShouldYieldLastHitToCore(support, farCreep) == false, 'creep out of the core reach: support takes it')
 
-carry.x = 1500
-local c3 = Unit { creep = true, x = 1300, y = 0 }
-check(Fu.ShouldYieldLastHitToCore(support, c3) == false, 'core farther than 1200 from the support: no yielding')
+carry.x = 1800
+local c3 = Unit { creep = true, x = 1600, y = 0 }
+check(Fu.ShouldYieldLastHitToCore(support, c3) == false, 'core farther than 1600 from the support: no yielding')
+carry.x = 1400
+check(Fu.ShouldYieldLastHitToCore(support, Unit { creep = true, x = 700, y = 0 }) == true,
+	'offlaner standing back (700 from the creep) still gets it')
 carry.x = 100
 
 carry.alive = false
@@ -78,7 +95,7 @@ allies = { support, Unit { pos = 1, hero = true, illusion = true, x = 100, y = 0
 check(Fu.ShouldYieldLastHitToCore(support, Unit { creep = true, x = 300, y = 0 }) == false, 'core illusion does not count')
 local human3 = Unit { pos = 3, hero = true, x = 100, y = 0, range = 600 }
 allies = { support, human3 }
-check(Fu.ShouldYieldLastHitToCore(support, Unit { creep = true, x = 800, y = 0 }) == true, 'ranged pos 3 reach uses its attack range')
+check(Fu.ShouldYieldLastHitToCore(support, Unit { creep = true, x = 1300, y = 0 }) == true, 'ranged pos 3 reach uses its attack range')
 
 Fu.Customize.Support_LastHit_Share = 0
 nextRoll = 0.0

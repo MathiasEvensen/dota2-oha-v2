@@ -124,10 +124,13 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
 * **Supports stop stealing the core's last hits.** Pos 4/5 bots used Valve's built-in laning, which last-hits freely, and the
   team-roam last-hit grab only held back when `GetTeamMember` could see the core. That call only returns the bot itself in
   LAN sandboxes. Pos 4/5 now use OHA's laning Think, and every last-hit path (laning, team-roam, the buggy-hero laning override)
-  asks `Fu.ShouldYieldLastHitToCore`. The support leaves the creep alone when a core (pos 1-3, bot or human) is within 1200 of
-  it and the creep is within the core's attack range + 350. It still takes the hit when the core is out of reach or busy
-  killing another creep at the same moment, and it takes a random share of the rest (`Customize.Support_LastHit_Share`,
-  default 0.2; 0 = none, 1 = old behavior). Denies and harass are unchanged.
+  asks `Fu.ShouldYieldLastHitToCore`. So does team-roam's support target picking, which grabbed last hits in roam / ward /
+  rune modes next to the lane. The support leaves the creep alone when a core (pos 1-3, bot or human) is within 1600 of
+  it and the creep is within the core's attack range + 650. It still takes the hit when the core is out of reach or busy
+  killing another creep at the same moment. Its share of the rest (`Customize.Support_LastHit_Share`, default 0.2;
+  0 = none, 1 = old behavior) is one free last hit every `7.5 / share` seconds (about 1 in 5 of a lane's last hits).
+  The first version rolled dice per creep, and the roll was redone whenever the engine handed out a new handle for the same
+  creep, so a waiting pos 4 took most of the offlaner's creeps. Denies and harass are unchanged.
 
 ### Wisdom Shrines and Watchers (`bots/funclib/systems/map_objectives.lua`)
 * Bots hardly ever took them. The team-roam "unstuck" logic pulled any bot out of Valve's wisdom shrine mode after 5 seconds,

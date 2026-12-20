@@ -1104,7 +1104,10 @@ function X.SupportFindTarget()
     local botAD   = bot:GetAttackDamage()
     local botBAD  = X.GetAttackDamageToCreep(bot) - 1
 
-    if X.CanBeAttacked(nTarget) and nTarget == targetUnit and GetUnitToUnitDistance(bot, nTarget) <= 1600 then
+    -- v2: during laning a support doesn't keep right-clicking an enemy creep that its core can take
+    if X.CanBeAttacked(nTarget) and nTarget == targetUnit and GetUnitToUnitDistance(bot, nTarget) <= 1600
+    and not (Fu.IsInLaningPhase() and not nTarget:IsHero() and nTarget:GetTeam() ~= bot:GetTeam()
+        and Fu.ShouldYieldLastHitToCore(bot, nTarget)) then
         if nTarget:GetTeam() == bot:GetTeam() then
             if nTarget:GetHealth() > X.GetLastHitHealth(bot, nTarget) then
                 return nTarget, BOT_MODE_DESIRE_VERYHIGH * 1.08
@@ -1147,7 +1150,10 @@ function X.SupportFindTarget()
     if IsModeSuitHit and not X.HasHumanAlly(bot) and (nBotHP > 0.5 or not bot:WasRecentlyDamagedByAnyHero(2.0)) then
         local nBonusRange = botLV > 20 and 200 or (botLV > 12 and 300 or 400)
         nTarget = X.GetNearbyLastHitCreep(false, true, attackDamage, nAttackRange + nBonusRange, bot)
-        if nTarget ~= nil then return nTarget, BOT_MODE_DESIRE_ABSOLUTE end
+        -- v2: same etiquette as laning (this path runs in roam / ward / rune / ... modes next to the lane)
+        if nTarget ~= nil and not Fu.ShouldYieldLastHitToCore(bot, nTarget) then
+            return nTarget, BOT_MODE_DESIRE_ABSOLUTE
+        end
 
         local nEnemyTowers = bot:GetNearbyTowers(nAttackRange + 150, true)
         if X.CanBeAttacked(nEnemyTowers[1]) and Fu.IsWithoutTarget(bot) and X.IsLastHitCreep(nEnemyTowers[1], botAD * 2) then
