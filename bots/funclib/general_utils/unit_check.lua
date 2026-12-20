@@ -46,7 +46,7 @@ function Fu.IsSuspiciousIllusion( npcTarget )
 		return npcTarget.is_suspicious_illusion
 	end
 	if not npcTarget:CanBeSeen() then
-		npcTarget.is_suspicious_illusion = false
+		-- v2: don't cache this: an illusion first looked at while in the fog stayed "real" forever
 		return false
 	end
 

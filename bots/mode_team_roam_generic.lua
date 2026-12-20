@@ -56,6 +56,10 @@ local TOWER_DANGER_HOLD = 2 -- seconds to keep pulling back after trigger
 local vTowerDangerAwayLoc = nil
 
 local hTargetCreep = nil
+-- v2: alone with only enemy illusions around (Fu.GetIgnorableIllusions): set in GetDesire, used in Think
+local tIgnoredIllusions = nil
+local fLastIgnoreIllusions = -90
+local IGNORE_ILLUSIONS_DESIRE = 0.68 -- above Valve's attack mode (0.65), below a maxed retreat (0.7)
 
 -- Target stickiness + desire clamp
 local TARGET_LOCK_SEC = 1.2
@@ -223,6 +227,7 @@ local function CapForLanePush(desire)
 end
 
 function GetDesire()
+    tIgnoredIllusions = nil -- set again by GetDesireHelper; early returns below must not leave a stale list
     -- Unstuck: if bot is in a Valve-only mode for too long, take over.
     -- This MUST be before ShouldSkipBotThink — critical recovery logic.
     -- Returns RAW desire (not adjusted) to outbid Valve's mode (e.g. wisdom shrine 0.75).
@@ -267,7 +272,10 @@ function GetDesire()
     end
 
     local res = GetDesireHelper()
-    res = CapForLanePush(res)
+    -- the push cap (0.5) would hand the bot straight back to Valve's attack mode and the illusions
+    if tIgnoredIllusions == nil then
+        res = CapForLanePush(res)
+    end
 
     -- Fu.Utils.SetCachedVars(cacheKey, res)
     return res
@@ -278,6 +286,7 @@ function GetDesireHelper()
     followAllyTarget = nil
     ShouldPullBackFromTower = false
     ShouldAttackSpecialUnit = false
+    tIgnoredIllusions = nil
 
     if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then
         return BOT_MODE_DESIRE_NONE
@@ -341,15 +350,19 @@ function GetDesireHelper()
     -- chase enemies and miss last hits). Only active post-laning.
     local target
     if not Fu.IsInLaningPhase() then
-        target, ShouldHelpWhenCoreIsTargeted = X.ConsiderHelpWhenCoreIsTargeted()
+        local bCoreAtHome
+        target, ShouldHelpWhenCoreIsTargeted, bCoreAtHome = X.ConsiderHelpWhenCoreIsTargeted()
         if ShouldHelpWhenCoreIsTargeted and Fu.IsValidHero(target) then
             local distToTarget = GetUnitToUnitDistance(bot, target)
-            if distToTarget < 2500 or Fu.GetHP(target) < 0.3 then
+            local nMaxDist = bCoreAtHome and 3300 or 2500
+            if distToTarget < nMaxDist or Fu.GetHP(target) < 0.3 then
                 SetStickyTarget(target)
                 targetUnit = target
                 -- v2 (calmer): was 0.85 -> 0.4 over 1000-4000. Protecting a core is still worth a bit more than
                 -- a generic help-ally (0.65 max), but no longer overrides almost every other mode.
-                local helpDesire = RemapValClamped(distToTarget, 1000, 2500, 0.68, 0.4)
+                -- Defending our own building: 0.69 -> 0.55, so even the far end beats push (0.525).
+                local helpDesire = bCoreAtHome and RemapValClamped(distToTarget, 1000, 3300, 0.69, 0.55)
+                    or RemapValClamped(distToTarget, 1000, 2500, 0.68, 0.4)
                 -- Scale by bot HP: heavily suppress below 50%, zero below 25%
                 return RemapValClamped(nBotHP, 0.25, 0.7, BOT_MODE_DESIRE_NONE, helpDesire)
             end
@@ -360,15 +373,17 @@ function GetDesireHelper()
     nearbyEnemies = Fu.GetEnemiesNearLoc(bot:GetLocation(), 2000)
 
     if not Fu.IsInLaningPhase() then
-        local nHelpDist
-        target, ShouldHelpAlly, nHelpDist = ConsiderHelpAlly()
+        local nHelpDist, bAllyAtHome
+        target, ShouldHelpAlly, nHelpDist, bAllyAtHome = ConsiderHelpAlly()
         if ShouldHelpAlly then
             SetStickyTarget(target)
             targetUnit = target
             -- v2: was a flat 0.4, which lost against farm (0.6) and push (0.525), so bots kept farming
             -- next to their dying team mates. Close fights beat farm/push (but stay at Valve's attack
             -- level, 0.65), far ones drop below push/farm so bots don't cross the map for every skirmish.
-            local helpDesire = RemapValClamped(nHelpDist or 2500, 1000, 2500, 0.65, 0.4)
+            -- Defending our own building: 0.68 -> 0.55 over 1000-3300 (beats push even from far away).
+            local helpDesire = bAllyAtHome and RemapValClamped(nHelpDist or 3300, 1000, 3300, 0.68, 0.55)
+                or RemapValClamped(nHelpDist or 2500, 1000, 2500, 0.65, 0.4)
             -- Scale by bot HP: suppress below 50%, zero below 30%
             return RemapValClamped(nBotHP, 0.3, 0.7, BOT_MODE_DESIRE_NONE, helpDesire)
         end
@@ -408,6 +423,16 @@ function GetDesireHelper()
 
     if not bot:IsAlive() or bot:GetCurrentActionType() == BOT_ACTION_TYPE_DELAY then
         return BOT_MODE_DESIRE_NONE
+    end
+
+    -- v2: alone with only enemy illusions around -> stop trading hits with them until they expire,
+    -- keep farming / walk on instead (Think: X.IgnoreIllusionsThink). Kept up while it was on in the last second.
+    if not bot.isBear then
+        tIgnoredIllusions = Fu.GetIgnorableIllusions(bot, DotaTime() - fLastIgnoreIllusions <= 1.0)
+        if tIgnoredIllusions ~= nil then
+            fLastIgnoreIllusions = DotaTime()
+            return IGNORE_ILLUSIONS_DESIRE
+        end
     end
 
     -- Lone Druid item transfer desire (hero or bear)
@@ -621,6 +646,75 @@ function GetDesireHelper()
     return 0.0
 end
 
+-- v2: the bot is alone and only enemy illusions are around (tIgnoredIllusions). Always issues an action.
+function X.IgnoreIllusionsThink()
+    local nRange = bot:GetAttackRange()
+    local nAttackTime = bot:GetSecondsPerAttack()
+    local bLaning = Fu.IsInLaningPhase()
+
+    -- 1) an illusion that dies in about two hits and is right here: take it (illusions take extra damage)
+    for _, illu in pairs(tIgnoredIllusions) do
+        if Fu.IsValidHero(illu) and Fu.CanBeAttacked(illu)
+        and GetUnitToUnitDistance(bot, illu) <= nRange + 150
+        and bot:GetEstimatedDamageToTarget(true, illu, nAttackTime * 2, DAMAGE_TYPE_PHYSICAL) >= illu:GetHealth()
+        then
+            bot:Action_AttackUnit(illu, true)
+            return
+        end
+    end
+
+    -- 2) keep doing something useful: the weakest creep close by (lane creeps; after laning also the camp
+    --    being farmed). During laning only last hits, so the bot doesn't push its lane.
+    local tCreeps = {}
+    for _, c in pairs(bot:GetNearbyLaneCreeps(900, true) or {}) do table.insert(tCreeps, c) end
+    if not bLaning then
+        for _, c in pairs(bot:GetNearbyNeutralCreeps(700) or {}) do table.insert(tCreeps, c) end
+    end
+    local hCreep, nBestHP = nil, math.huge
+    for _, c in pairs(tCreeps) do
+        if Fu.IsValid(c) and Fu.CanBeAttacked(c) and c:GetHealth() < nBestHP
+        and (not bLaning
+            or (bot:GetEstimatedDamageToTarget(true, c, nAttackTime, DAMAGE_TYPE_PHYSICAL) >= c:GetHealth()
+                and not Fu.ShouldYieldLastHitToCore(bot, c)))
+        then
+            hCreep, nBestHP = c, c:GetHealth()
+        end
+    end
+    if hCreep ~= nil then
+        bot:Action_AttackUnit(hCreep, true)
+        return
+    end
+
+    -- 3) nothing to hit: walk away from the illusions, to the closest ally hero or back to our lane front
+    local vGoal, nBest = nil, 6000
+    for _, ally in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES) or {}) do
+        if ally ~= bot and Fu.IsValidHero(ally) and not ally:IsIllusion() and not ally.isBear then
+            local d = GetUnitToUnitDistance(bot, ally)
+            if d < nBest then vGoal, nBest = ally:GetLocation(), d end
+        end
+    end
+    if vGoal == nil then
+        vGoal = GetLaneFrontLocation(GetTeam(), bot:GetAssignedLane() or LANE_MID, -300)
+    end
+    if GetUnitToLocationDistance(bot, vGoal) > 400 then
+        bot:Action_MoveToLocation(vGoal + RandomVector(100))
+        return
+    end
+
+    -- 4) already there and still nothing better to do: hitting the closest illusion costs nothing
+    local hClosest, nClosest = nil, math.huge
+    for _, illu in pairs(tIgnoredIllusions) do
+        if Fu.IsValidHero(illu) and Fu.CanBeAttacked(illu) and GetUnitToUnitDistance(bot, illu) < nClosest then
+            hClosest, nClosest = illu, GetUnitToUnitDistance(bot, illu)
+        end
+    end
+    if hClosest ~= nil then
+        bot:Action_AttackUnit(hClosest, false)
+    else
+        bot:Action_MoveToLocation(vGoal + RandomVector(150))
+    end
+end
+
 function X.GetLastHitCreep()
 	local nPos = Fu.GetPosition(bot)
 	-- pos 4/5 decide per creep below (Fu.ShouldYieldLastHitToCore). With Support_LastHit_Share = 1 they
@@ -688,28 +782,40 @@ function ConsiderHelpAlly()
     -- v2 (calmer): 2500 for supports, 2000 for cores (1600 in lane), +800 per TeamFight_Join step above 1
     local nRadius = (Fu.IsCore(bot) and 2000 or 2500) + 800 * math.max(0, nJoin - 1)
     if Fu.IsCore(bot) and Fu.IsInLaningPhase() then nRadius = 1600 end
+    -- v2 Defend_Priority: fights at our own buildings are defences, joined from further away
+    local nDefPrio = Fu.IsInLaningPhase() and 0 or Fu.GetDefendPriority()
+    local nHomeRadius = nRadius + 800 * nDefPrio
     local nModeDesire = bot:GetActiveModeDesire()
     if Fu.IsGoingOnSomeone(bot) or (Fu.IsRetreating(bot) and nModeDesire > 0.7) then
         return nil, false
     end
 
-    local bestEnemy, bestAllyDist = nil, math.huge
+    local bestEnemy, bestAllyDist, bBestAtHome = nil, math.huge, false
     for i = 1, #GetTeamPlayers(GetTeam()) do
         local ally = GetTeamMember(i)
         local nDistToAlly = ally ~= nil and GetUnitToUnitDistance(bot, ally) or math.huge
+        local bAtHome = false
         if ally ~= nil and ally ~= bot and Fu.IsValidHero(ally) and ally:IsAlive()
-        and nDistToAlly <= nRadius
+        and nDistToAlly <= nHomeRadius
         then
+            bAtHome = nDefPrio > 0 and Fu.IsLocNearOurBuilding(ally:GetLocation(), 1000)
+        end
+        if ally ~= nil and ally ~= bot and Fu.IsValidHero(ally) and ally:IsAlive()
+        and (nDistToAlly <= nRadius or (bAtHome and nDistToAlly <= nHomeRadius))
+        then
+            local nHome = bAtHome and 1 or 0 -- the building fights with us
             local nInRangeAlly = Fu.GetAlliesNearLoc(ally:GetLocation(), 1200)
             local nInRangeEnemy = Fu.GetEnemiesNearLoc(ally:GetLocation(), 1600)
             -- Risk check: with us joining, the fight must not be hopeless
-            local bWorthIt = #nInRangeEnemy > 0 and #nInRangeEnemy <= #nInRangeAlly + 1
+            local bWorthIt = #nInRangeEnemy > 0 and #nInRangeEnemy <= #nInRangeAlly + 1 + nHome
             -- Already covered: enough allies are there, don't send everyone from far away
-            if bWorthIt and nDistToAlly > 1600 and #nInRangeAlly >= #nInRangeEnemy + 2 then
+            if bWorthIt and nDistToAlly > 1600 and #nInRangeAlly >= #nInRangeEnemy + 2 + nHome then
                 bWorthIt = false
             end
-            -- A real fight, not a poke: the ally is hurt, or several enemies are on it
-            local bRealFight = Fu.GetHP(ally) < 0.7 or #nInRangeEnemy >= 2
+            -- A real fight, not a poke: the ally is hurt, or several enemies are on it.
+            -- At our own building any hit on the ally counts (the enemy is sieging).
+            local bRealFight = bAtHome or Fu.GetHP(ally) < 0.7 or #nInRangeEnemy >= 2
+            local nFollowDist = bAtHome and 2500 or 1600
             if bWorthIt then
                 for _, enemyHero in pairs(nInRangeEnemy) do
                     if Fu.IsValidHero(enemyHero)
@@ -719,12 +825,13 @@ function ConsiderHelpAlly()
                                 or Fu.IsChasingTarget(enemyHero, ally)
                                 or ally:WasRecentlyDamagedByHero(enemyHero, 2.0)))
                         -- follow an ally's own initiation only when we're close by
-                        or (nDistToAlly <= 1600 and Fu.IsGoingOnSomeone(ally) and Fu.GetProperTarget(ally) == enemyHero))
+                        or (nDistToAlly <= nFollowDist and Fu.IsGoingOnSomeone(ally) and Fu.GetProperTarget(ally) == enemyHero))
                     then
                         local d = GetUnitToUnitDistance(bot, ally)
                         if d < bestAllyDist then
                             bestAllyDist = d
                             bestEnemy = enemyHero
+                            bBestAtHome = bAtHome
                         end
                     end
                 end
@@ -733,7 +840,7 @@ function ConsiderHelpAlly()
     end
 
     if bestEnemy ~= nil then
-        return bestEnemy, true, bestAllyDist
+        return bestEnemy, true, bestAllyDist, bBestAtHome
     end
     return nil, false
 end
@@ -824,6 +931,11 @@ function Think()
 
 	if Fu.IsValid(hTargetCreep) then
 		bot:Action_AttackUnit(hTargetCreep, true)
+		return
+	end
+
+	if tIgnoredIllusions ~= nil then
+		X.IgnoreIllusionsThink()
 		return
 	end
 
@@ -1881,7 +1993,14 @@ function X.ConsiderHelpWhenCoreIsTargeted()
     -- v2 (calmer): was 3500 for everyone; same radius as help-ally now
     local nRadius = (Fu.IsCore(bot) and 2000 or 2500) + 800 * math.max(0, nJoin - 1)
     local nModeDesire = bot:GetActiveModeDesire()
-    local nClosestCore = Fu.GetClosestCore(bot, nRadius)
+    -- v2 Defend_Priority: a core fighting at our own building is helped from further away
+    local nDefPrio = Fu.IsInLaningPhase() and 0 or Fu.GetDefendPriority()
+    local nClosestCore = Fu.GetClosestCore(bot, nRadius + 800 * nDefPrio)
+    local bAtHome = nClosestCore ~= nil and nDefPrio > 0 and Fu.IsLocNearOurBuilding(nClosestCore:GetLocation(), 1000)
+    if nClosestCore ~= nil and not bAtHome and GetUnitToUnitDistance(bot, nClosestCore) > nRadius then
+        nClosestCore = nil
+    end
+    local nHome = bAtHome and 1 or 0 -- the building fights with us
 
     if  nClosestCore ~= nil
     and Fu.GetHP(nClosestCore) > 0.2
@@ -1892,19 +2011,19 @@ function X.ConsiderHelpWhenCoreIsTargeted()
         local nInRangeEnemy = Fu.GetEnemiesNearLoc(nClosestCore:GetLocation(), 1600)
 
         -- Risk check: don't walk into outnumbered fights
-        if #nInRangeEnemy > #nInRangeAlly + 1 then return nil, false end
-        -- v2: a poke on a healthy core is not a fight; and if the core already has plenty of
-        -- company, bots that are far away keep doing what they're doing
-        if Fu.GetHP(nClosestCore) >= 0.7 and #nInRangeEnemy < 2 then return nil, false end
-        if GetUnitToUnitDistance(bot, nClosestCore) > 1600 and #nInRangeAlly >= #nInRangeEnemy + 2 then return nil, false end
+        if #nInRangeEnemy > #nInRangeAlly + 1 + nHome then return nil, false end
+        -- v2: a poke on a healthy core is not a fight (except at our own building: that's a siege); and if
+        -- the core already has plenty of company, bots that are far away keep doing what they're doing
+        if not bAtHome and Fu.GetHP(nClosestCore) >= 0.7 and #nInRangeEnemy < 2 then return nil, false end
+        if GetUnitToUnitDistance(bot, nClosestCore) > 1600 and #nInRangeAlly >= #nInRangeEnemy + 2 + nHome then return nil, false end
 
         for _, enemyHero in pairs(nInRangeEnemy) do
             if  Fu.IsValidHero(enemyHero)
             and GetUnitToUnitDistance(enemyHero, nClosestCore) <= 1600
-            and (#nInRangeAlly + 1 >= #nInRangeEnemy) then
+            and (#nInRangeAlly + 1 + nHome >= #nInRangeEnemy) then
                 if (enemyHero:GetAttackTarget() == nClosestCore or Fu.IsChasingTarget(enemyHero, nClosestCore))
                 or nClosestCore:WasRecentlyDamagedByHero(enemyHero, 2.5) then
-                    return enemyHero, true
+                    return enemyHero, true, bAtHome
                 end
             end
         end

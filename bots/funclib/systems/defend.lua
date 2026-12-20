@@ -674,10 +674,13 @@ function ____exports.ShouldDefend(bot, hBuilding, nRadius)
             result = true
         end
     elseif nNearby == 2 then
+        -- v2 Defend_Priority: both supports come, and the carry from further away (3200 -> 4000 / 4800)
+        local nDefPrio = Fu.GetDefendPriority()
         if pos == 2 or pos == 3 or pos == GetClosestAllyPos(
             {4, 5},
             hBuilding:GetLocation()
-        ) or pos == 1 and GetUnitToUnitDistance(bot, hBuilding) <= 3200 then
+        ) or (nDefPrio >= 1 and (pos == 4 or pos == 5))
+        or pos == 1 and GetUnitToUnitDistance(bot, hBuilding) <= 3200 + 800 * nDefPrio then
             result = true
         end
     elseif nNearby == 3 then
@@ -1169,6 +1172,8 @@ function ____exports.GetDefendDesireHelper(bot, lane)
         0.7
     )
     local bDefendingOtherLane = IsDefendingOtherLane(bot, lane)
+    -- v2 Defend_Priority: after laning T1 x(1 + prio) (was x1), T2 x(3 + prio) (was x3)
+    local nDefPrio = Fu.GetDefendPriority()
     if buildingTier <= 1 then
         if bDefendingOtherLane then
             return BotModeDesire.None
@@ -1176,6 +1181,9 @@ function ____exports.GetDefendDesireHelper(bot, lane)
         local hp = IsValidBuildingTarget(furthestBuilding) and Fu.GetHP(furthestBuilding) or 1
         if hp < 0.25 and #lEnemies > 0 or not canGetThereFast then
             return BotModeDesire.None
+        end
+        if not gameState.isLaningPhase then
+            nDefendDesire = nDefendDesire * (1 + nDefPrio)
         end
     elseif buildingTier == 2 then
         if bDefendingOtherLane then
@@ -1185,7 +1193,7 @@ function ____exports.GetDefendDesireHelper(bot, lane)
         if hp < 0.25 and #lEnemies > 0 or not canGetThereFast then
             return BotModeDesire.None
         end
-        nDefendDesire = nDefendDesire * 3
+        nDefendDesire = nDefendDesire * (3 + nDefPrio)
     else
         nDefendDesire = nDefendDesire * 5
     end
@@ -1197,6 +1205,23 @@ function ____exports.GetDefendDesireHelper(bot, lane)
     end
     if (#lEnemies >= 4 or alliesAlreadyDefending >= 3) and not hopelessFight then
         nDefendDesire = math.max(nDefendDesire, MAX_DESIRE_CAP)
+    end
+    -- v2 Defend_Priority: enemy heroes are hitting the building right now -> floor the desire for the
+    -- bots ShouldDefend picked for this building (role-aware), so they beat push (0.525); farm yields to
+    -- it (mode_farm). Not when hopeless, and not during laning (laning mode handles trades under our tower).
+    if nDefPrio >= 1 and shouldDef and not hopelessFight and not gameState.isLaningPhase and canGetThereFast then
+        local bHitByHero = furthestBuilding:WasRecentlyDamagedByAnyHero(2.0)
+        if not bHitByHero then
+            for _, e in ipairs(Fu.GetEnemiesNearLoc(hub, 1200)) do
+                if Fu.IsValidHero(e) and e:GetAttackTarget() == furthestBuilding then
+                    bHitByHero = true
+                    break
+                end
+            end
+        end
+        if bHitByHero then
+            nDefendDesire = math.max(nDefendDesire, nDefPrio >= 2 and MAX_DESIRE_CAP or MAX_DESIRE_CAP * 0.92)
+        end
     end
     ConsiderPingedDefend(
         bot,
@@ -1328,6 +1353,10 @@ function ____exports.GetDefendDesire(bot, lane)
         end
     end
     bot.defendDesire = res
+    -- v2: per-lane record with a timestamp, so farm can yield to this bot's own defend desire
+    -- (bot.DefendLaneDesire is not cleared on early returns and goes stale)
+    bot._defendDesireByLane = bot._defendDesireByLane or {}
+    bot._defendDesireByLane[lane] = { d = res, t = DotaTime() }
     return res
 end
 function ____exports.DefendThink(bot, lane)

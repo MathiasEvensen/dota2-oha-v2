@@ -193,6 +193,94 @@ end
 
 
 
+-- v2: Customize.TeamPlay.Defend_Priority (0 = old behaviour, 1 = default, 2 = more eager), clamped to 0..2
+function Fu.GetDefendPriority()
+	local tp = Fu.Customize and Fu.Customize.TeamPlay
+	local n = tp and tp.Defend_Priority
+	if type(n) ~= 'number' then return 1 end
+	return math.max(0, math.min(2, n))
+end
+
+
+-- v2: true when vLoc is within nRadius of one of our own living towers, barracks or the ancient.
+-- A fight there is a defence: the building shoots for us and losing it costs the game.
+function Fu.IsLocNearOurBuilding( vLoc, nRadius )
+	if vLoc == nil then return false end
+	local nTeam = GetTeam()
+	local function near(b)
+		return b ~= nil and not b:IsNull() and b:IsAlive()
+			and GetUnitToLocationDistance(b, vLoc) <= nRadius
+	end
+	for i = 0, 10 do -- TOWER_TOP_1 .. TOWER_BASE_2
+		if near(GetTower(nTeam, i)) then return true end
+	end
+	for i = 0, 5 do -- BARRACKS_TOP_MELEE .. BARRACKS_BOT_RANGED
+		if near(GetBarracks(nTeam, i)) then return true end
+	end
+	return near(GetAncient(nTeam))
+end
+
+
+-- v2: a bot that is alone (no allied hero within 1200, HP >= 35%) with only enemy illusions around it (no real enemy hero
+-- visible within 1600, and none that just slipped into the fog within 1200) should not stand there hitting them
+-- until they time out. Returns the illusions to ignore, or nil when the bot should fight as usual:
+--   * the illusions are dangerous (> 35% of our HP within 5 s), or
+--   * we're not busy with them yet (bAlreadyIgnoring false and the bot is neither attacking one nor in attack mode).
+-- Tempest Double and Meepo clones are real heroes and never ignored.
+function Fu.GetIgnorableIllusions( bot, bAlreadyIgnoring )
+	if bot == nil or bot:IsNull() or not bot:IsAlive() then return nil end
+	-- hurt: leave it to retreat / Valve, don't keep the bot out farming next to the illusions
+	if bot:GetHealth() < bot:GetMaxHealth() * 0.35 then return nil end
+	local vLoc = bot:GetLocation()
+	if vLoc == nil then return nil end
+
+	local tIllusions = {}
+	for _, u in pairs(Fu.GetIllusionsNearLoc(vLoc, 1200)) do
+		if not u:HasModifier('modifier_arc_warden_tempest_double') then
+			table.insert(tIllusions, u)
+		end
+	end
+	if #tIllusions == 0 then return nil end
+
+	-- GetUnitList, not GetTeamMember: the latter can return only the bot itself in LAN sandboxes
+	for _, ally in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES) or {}) do
+		if ally ~= bot and ally:IsAlive() and not ally:IsIllusion()
+		and GetUnitToLocationDistance(ally, vLoc) <= 1200 then
+			return nil
+		end
+	end
+
+	if #Fu.GetEnemiesNearLoc(vLoc, 1600) > 0 then return nil end
+	for _, id in pairs(GetTeamPlayers(GetOpposingTeam())) do
+		if IsHeroAlive(id) then
+			local info = GetHeroLastSeenInfo(id)
+			local d = info ~= nil and info[1] or nil
+			-- >= 0.5 s: not just "visible right now" (that is an illusion sharing the player id, or a real hero
+			-- already covered above); < 3 s: it vanished next to us a moment ago (smoke / invis / juke)
+			if d ~= nil and d.time_since_seen >= 0.5 and d.time_since_seen < 3.0
+			and Fu.GetLocationToLocationDistance(vLoc, d.location) <= 1200 then
+				return nil
+			end
+		end
+	end
+
+	local nDamage = Fu.GetUnitListTotalAttackDamage(bot, tIllusions, 5.0)
+	local nTaken = bot:GetActualIncomingDamage(nDamage, DAMAGE_TYPE_PHYSICAL) - bot:GetHealthRegen() * 5.0
+	if nTaken > bot:GetHealth() * 0.35 then return nil end
+
+	if not bAlreadyIgnoring then
+		local bBusy = bot:GetActiveMode() == BOT_MODE_ATTACK
+		local hTarget = bot:GetAttackTarget()
+		for _, u in pairs(tIllusions) do
+			if hTarget == u then bBusy = true break end
+		end
+		if not bBusy then return nil end
+	end
+
+	return tIllusions
+end
+
+
 function Fu.GetTeamFightAlliesCount( bot )
 	if not Fu.IsUnitValid(bot) then return 0 end
 

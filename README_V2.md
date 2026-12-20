@@ -97,6 +97,14 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
 * Help-a-core (upstream, desire up to 0.85 within 3500) uses the same gating, with a 0.68 cap and the same radii.
   `Fu.GetClosestCore` tested the bot instead of the team member, so it fired for core bots on any ally and never
   for supports. That bug is fixed.
+* **Tower defence weighs more** (`Customize.TeamPlay.Defend_Priority`, 0 = old, 1 = default, 2 = more). After laning the T1/T2
+  defend desire is higher, both supports answer a 2-hero push, and bots that should respond get a 0.55 floor while enemy
+  heroes hit the building. Farm yields to it. Fights within 1000 of our own buildings are joined from 800 further away with
+  a higher desire (0.68 → 0.55). The building counts as an ally in the risk checks, and retreat counts a healthy own tower
+  as an extra ally.
+* **Illusions:** a bot that is alone with only enemy illusions around no longer trades hits with them until they expire.
+  It finishes nearly dead ones, keeps hitting creeps, or walks to an ally or its lane. Dangerous illusions (> 35% of its HP
+  in 5 s) are still fought.
 * Full description of how bots join, stay in and leave fights: [docs/TEAM_FIGHTS.md](docs/TEAM_FIGHTS.md).
 * After `Group_Up_Minute` (default 22), farm desire goes down over time, and bots group up as soon as 3 allies are pushing or
   doing Roshan or Tormentor.
@@ -167,6 +175,7 @@ To turn it off, set `Customize.Check_For_Updates = false`.
 * `tools/test_update_check.lua`: offline test of the in-game update check (`luajit tools/test_update_check.lua`). The `check`
   command and the hook are covered in `tools/test_installer.sh` (section 10), using a local repo as a stand-in for GitHub.
 * `tools/test_support_lasthit.lua`: offline test of the support last-hit rule (`luajit tools/test_support_lasthit.lua`).
+* `tools/test_illusions_defend.lua`: offline test of the illusion-ignore rule and the defend-priority helpers.
 * `tools/test_humanizer.lua`: offline unit test of the reaction-time module with a mocked bot API
   (`luajit tools/test_humanizer.lua`).
 * `tools/lowercase_paths.py`: the migration that lowercased all paths (safe to run again).

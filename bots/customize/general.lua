@@ -161,6 +161,10 @@ Customize.TeamPlay = {
     TeamFight_Join = 1,
     -- After this game minute cores stop solo-farming far away from the team when objectives are up.
     Group_Up_Minute = 22,
+    -- How much bots care about defending towers (after laning): 0 = old behaviour, 1 = default, 2 = even more.
+    -- Raises defend desire, sends more bots to a tower under attack, joins fights at our own buildings from
+    -- further away, and makes a tower count as an ally so bots hold under it.
+    Defend_Priority = 1,
 }
 
 -- [OHA v2] Pos 4/5 bots leave last hits to a core (pos 1-3, bot or human) standing next to them.

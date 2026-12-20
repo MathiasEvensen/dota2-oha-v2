@@ -67,6 +67,17 @@ local modeLocaleMap = {
 	[BOT_MODE_SIDE_SHOP] = 'mode_tormentor',
 }
 if BOT_MODE_WATCHER then modeLocaleMap[BOT_MODE_WATCHER] = 'mode_tormentor' end
+-- v2: highest defend desire this bot computed in the last second (set in funclib/systems/defend.lua)
+function X.GetOwnDefendDesire()
+	local tRec = bot._defendDesireByLane
+	if tRec == nil then return 0 end
+	local nBest, nNow = 0, DotaTime()
+	for _, e in pairs(tRec) do
+		if e.t ~= nil and nNow - e.t <= 1.0 and (e.d or 0) > nBest then nBest = e.d end
+	end
+	return nBest
+end
+
 function X.GetModeLocaleKey(mode)
 	return modeLocaleMap[mode] or 'mode_other'
 end
@@ -176,6 +187,17 @@ function GetDesire()
 	if res > 0 and DotaTime() > nGroupMin * 60 then
 		local nLate = RemapValClamped(DotaTime(), nGroupMin * 60, (nGroupMin + 15) * 60, 0.9, 0.7)
 		res = res * nLate
+	end
+
+	-- v2 Defend_Priority: this bot's own defend mode wants it at a tower -> stay just below that desire
+	-- (farm and defend both cap at 0.6, and the commitment floor below would otherwise keep it farming)
+	if res > 0 and Fu.GetDefendPriority() > 0 then
+		local nOwnDefend = X.GetOwnDefendDesire()
+		if nOwnDefend >= 0.4 and res >= nOwnDefend - 0.05 then
+			bot._farmCommitUntil = nil
+			bot._farmExitReason = 'defend'
+			return nOwnDefend - 0.05
+		end
 	end
 
 	-- Farm commitment: once farming, maintain desire floor for 3 seconds
@@ -332,6 +354,11 @@ function GetDesireHelper()
 		-- v2 (calmer): was 3200 / 4000, which pulled bots out of the jungle for fights across the map
 		local nJoinDist = (Fu.IsCore(bot) and 2400 or 3000) + 800 * math.max(0, nJoin - 1)
 		if beVeryHighFarmer and bot:GetLevel() < 10 then nJoinDist = 2000 end
+		-- v2 Defend_Priority: a fight at one of our own buildings is a defence, come from further away
+		local nDefPrio = Fu.GetDefendPriority()
+		if nDefPrio > 0 and Fu.IsLocNearOurBuilding(vTeamFightLocation, 1200) then
+			nJoinDist = nJoinDist + 800 * nDefPrio
+		end
 		if GetUnitToLocationDistance(bot, vTeamFightLocation) < nJoinDist then
 			bot._farmExitReason = 'teamfight_nearby'; return BOT_MODE_DESIRE_NONE
 		end

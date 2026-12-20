@@ -380,6 +380,18 @@ function GetDesireHelper()
         nAllyNearbyCount = nAllyNearbyCount + 1
     end
 
+    -- v2 Defend_Priority: after laning, a healthy own tower we stand under counts as an ally too,
+    -- so bots hold a tower defence instead of backing off at the first even trade
+    if not Fu.IsInLaningPhase()
+        and nEnemyNearbyCount > 0
+        and Fu.GetDefendPriority() > 0
+        and Fu.IsValidBuilding(nAllyTowers[1])
+        and Fu.GetHP(nAllyTowers[1]) > 0.15
+        and GetUnitToUnitDistance(bot, nAllyTowers[1]) <= 800
+    then
+        nAllyNearbyCount = nAllyNearbyCount + 1
+    end
+
     -- Ally WK reincarnation / Aegis count as extra ally
     for _, ally in pairs(nAllyHeroes) do
         if Fu.IsValidHero(ally) and not ally:IsIllusion()
