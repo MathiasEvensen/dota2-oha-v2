@@ -49,11 +49,7 @@ local isRepurcussionTimerStarted = false
 -- can players freely enter cheating commands?
 local allowPlayersToCheat = false
 local isVoteForAllyScale = false
-local localeTimerName = 'localeTimerName'
 local postGameTimerName = 'postGameTimerName'
-local selectLocaleTimeElapsed = -1
-local selectLocale = nil
-local isSelectLocaleOpen = false
 local hostID = Utilities:GetHostPlayerID()
 
 -- Instantiate ourself
@@ -71,11 +67,6 @@ AllNeutrals = AllNeutrals.items
 -- cheat command list
 local cheats = require('bots.fretbots.cheatlist')
 local cheatedList = {}
-
-local currentAnnouncePrintTime = 0
-local lastAnnouncePrintedTime = -2
-local numberAnnouncePrinted = 0
-local announcementGap = 2
 
 -- Difficulty values voted for
 local VotedDifficulties = {}
@@ -299,24 +290,6 @@ function IsTimeToVoteForAllyBonusScale()
 	return isOnlyOneTeamMixed
 end
 
-function Settings:LocaleSelectTimer()
-	selectLocaleTimeElapsed = selectLocaleTimeElapsed + 1
-	if not isSelectLocaleOpen then
-		local msg = 'Current language/locale is: "'..Customize.Localization .. '". The host can select a language by typing one of: "en" for English, "zh" for 中文, "ru" for русский, and "ja" for 日本語'
-		Utilities:Print(msg, MSG_GOOD)
-		isSelectLocaleOpen = true
-	end
-
-	if selectLocale or selectLocaleTimeElapsed >= 6 then
-		selectLocale = selectLocale or 'default'
-		Utilities:Print('Language/locale selected: ' .. selectLocale, MSG_GOOD)
-		Timers:RemoveTimer(localeTimerName)
-		isSelectLocaleOpen = false
-		Timers:CreateTimer(settingsTimerName, {endTime = 1, callback =  Settings['DifficultySelectTimer']} )
-	end
-	return 1
-end
-
 -- Periodically checks to see if settings have been chosen
 function Settings:DifficultySelectTimer()
 	-- increment elapsed time
@@ -329,24 +302,10 @@ function Settings:DifficultySelectTimer()
 	end
 	-- If voting not yet open, display directions
 	if not isVotingOpened and not isVotingClosed then
-		local msg = Localization.Get('fret_diff_open')..tostring(DefaultDifficulty)
-		Utilities:Print(msg, MSG_GOOD)
-		msg = string.format(Localization.Get('fret_diff_vote_hint'), difficultyMax)
+		local msg = Localization.Get('fret_diff_open')..tostring(DefaultDifficulty)..'. '
+			..string.format(Localization.Get('fret_diff_vote_hint'), difficultyMax)
 		Utilities:Print(msg, MSG_GOOD)
 		isVotingOpened = true
-	end
-
-	local announcementList = Localization.Get('fretbots_wel_msgs')
-	if numberAnnouncePrinted < #announcementList + 1 then
-		if currentAnnouncePrintTime - lastAnnouncePrintedTime >= announcementGap then
-			local msg = announcementList[numberAnnouncePrinted]
-			if msg ~= nil then
-				Utilities:Print(msg[2], msg[1])
-			end
-			numberAnnouncePrinted = numberAnnouncePrinted + 1
-			lastAnnouncePrintedTime = currentAnnouncePrintTime
-		end
-		currentAnnouncePrintTime = currentAnnouncePrintTime + 1
 	end
 
 	-- set voting closed
@@ -415,9 +374,8 @@ function Settings:ApplyVoteSettings()
 		numVotes = 0
 		playerVoted = {}
 
-		msg = Localization.Get('fret_ally_scale_open')..tostring(DefaultAllyScale)
-		Utilities:Print(msg, MSG_WARNING)
-		msg = string.format(Localization.Get('fret_ally_vote_hint'), allyScaleMax)
+		msg = Localization.Get('fret_ally_scale_open')..tostring(DefaultAllyScale)..'. '
+			..string.format(Localization.Get('fret_ally_vote_hint'), allyScaleMax)
 		Utilities:Print(msg, MSG_WARNING)
 
 		Timers:CreateTimer(settingsTimerName, {endTime = 1, callback =  Settings['DifficultySelectTimer']} )
@@ -449,13 +407,6 @@ function Settings:ShouldCloseVoting()
 	if state > Settings.voteEndState then
 		return true
 	end
-	if Settings.voteEndTime - votingTimeElapsed == 10 then
-		if #VotedDifficulties <= 0 and (Settings.difficulty == DefaultDifficulty or not Settings.difficulty) and not isVoteForAllyScale then
-			local msg = string.format(Localization.Get('fret_default_diff_hint'), DefaultDifficulty)
-			Utilities:Print(msg, MSG_GOOD)
-		end
-	end
-
 	-- Warn about impending closure if necessary
 	Utilities:Warn(Settings.voteEndTime - votingTimeElapsed,
 									Settings.voteWarnTimes,
@@ -489,9 +440,7 @@ function Settings:OnPlayerChat(event)
 	local text = Utilities:CheckForDash(rawText)
 	text = Utilities:CheckForExcl(text)
 	-- Handle votes if we're still in the voting phase
-	if isSelectLocaleOpen then
-		Settings:DoLocaleVoteParse(playerID, text)
-	elseif isVotingOpened and not isVotingClosed then
+	if isVotingOpened and not isVotingClosed then
 		Settings:DoChatVoteParse(playerID, text)
 	end
 
@@ -811,7 +760,6 @@ function Settings:DoDDEnableCommand(tokens)
 end
 
 function Settings:DoLocale(tokens)
-	DynamicDifficulty:Reset()
 	if tokens[2] ~= nil then
 		local locale = tostring(tokens[2])
 		Settings:ApplyLocale(locale)
@@ -957,14 +905,7 @@ function Settings:DoKillBotCommand(tokens)
 	end
 end
 
-function Settings:DoLocaleVoteParse(playerID, text)
-	if playerID == hostID and Localization.Supported(text) then
-		Settings:ApplyLocale(text)
-	end
-end
-
 function Settings:ApplyLocale(locale)
-	selectLocale = locale
 	Customize.Localization = locale
 	Utilities:Print('Set localization to: ' .. locale, MSG_CONSOLE_GOOD)
 	Utilities:UpdateCasterLocale()
@@ -1158,7 +1099,7 @@ function Settings:InitializationTimer()
 	-- Register settings vote timer and chat event monitor
 	Debug:Print('Begining Settings Initialization.')
 	Settings:RegisterChatEvent()
-	Timers:CreateTimer(localeTimerName, {endTime = 1, callback =  Settings['LocaleSelectTimer']} )
+	Timers:CreateTimer(settingsTimerName, {endTime = 1, callback =  Settings['DifficultySelectTimer']} )
 end
 
 function Settings:PostGameTimer()

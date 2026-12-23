@@ -19,14 +19,12 @@ local nInRangeEnemy = nil
 local botAssignedLane = nil
 local botAttackRange = bot:GetAttackRange()
 local attackDamage = bot:GetAttackDamage()
-local nH, enemyBots = Fu.Utils.NumHumanBotPlayersInTeam(GetOpposingTeam())
 local teamHumans, teamBots = Fu.Utils.NumHumanBotPlayersInTeam(GetTeam())
 
 -- Announcer state
 local hasPickedOneAnnouncer      = false
 local lastAnnouncePrintedTime    = 0
-local numberAnnouncePrinted      = 1
-local announcementGapSeconds     = 6
+local numberAnnouncePrinted      = 0
 local isChangePosMessageDone     = false
 
 if Utils.BuggyHeroesDueToValveTooLazy[botName] then local_mode_laning_generic = dofile( GetScriptDirectory().."/funclib/systems/override_generic/mode_laning_generic" ) end
@@ -439,16 +437,14 @@ function PickOneAnnouncer()
 	if hasPickedOneAnnouncer then return end
 	-- Deterministic election via engine-backed PID queries. GetTeamMember()
 	-- returns only self in LAN per-bot sandboxes, which made every bot elect
-	-- itself. GetTeamForPlayer() and IsPlayerBot() are visible across
-	-- sandboxes, so every bot's scan converges on the same lowest-PID bot.
+	-- itself. IsPlayerBot() is visible across sandboxes and teams, so every
+	-- bot's scan converges on the same lowest-PID bot of the match.
 	local myPid = bot:GetPlayerID()
-	local myTeam = bot:GetTeam()
 	local lowestBotPid = myPid
 	for pid = 0, 63 do
 		if pid ~= myPid then
 			local ok1, isBot = pcall(IsPlayerBot, pid)
-			local ok2, team = pcall(GetTeamForPlayer, pid)
-			if ok1 and ok2 and isBot and team == myTeam and pid < lowestBotPid then
+			if ok1 and isBot and pid < lowestBotPid then
 				lowestBotPid = pid
 			end
 		end
@@ -458,28 +454,14 @@ function PickOneAnnouncer()
 end
 
 function AnnounceMessages()
-	-- Only pre-game chatter
 	if DotaTime() > 60 then return end
 
-	local welcomeMessages = Localization.Get('welcome_msgs')
-	local inTurbo         = Fu.IsModeTurbo()
-
-	-- Staggered lines during negative DotaTime pre-game
-	if ((inTurbo and DotaTime() > -50 + GetTeam() * 2) or (not inTurbo and DotaTime() > -75 + GetTeam() * 2))
-	   and numberAnnouncePrinted < #welcomeMessages + 1
-	   and bot.isAnnouncer
-	   and DotaTime() < 0
-	then
-		if GameTime() - lastAnnouncePrintedTime >= announcementGapSeconds then
-			local message      = welcomeMessages[numberAnnouncePrinted]
-			local isFirstLine  = (numberAnnouncePrinted == 1)
-			if message then
-				-- Match original behavior: first line (or if no enemy bots) can be global
-				bot:ActionImmediate_Chat(isFirstLine and (message .. Version.number) or message, enemyBots == 0 or isFirstLine)
-			end
-			numberAnnouncePrinted   = numberAnnouncePrinted + 1
-			lastAnnouncePrintedTime = GameTime()
-		end
+	-- One bot of the match prints the intro and the commands, a few seconds apart
+	if bot.isAnnouncer and DotaTime() < 0 and DotaTime() > (Fu.IsModeTurbo() and -46 or -71)
+	and numberAnnouncePrinted < 2 and GameTime() - lastAnnouncePrintedTime >= 3 then
+		bot:ActionImmediate_Chat(numberAnnouncePrinted == 0 and Version.intro or Localization.Get('commands'), true)
+		numberAnnouncePrinted   = numberAnnouncePrinted + 1
+		lastAnnouncePrintedTime = GameTime()
 	end
 
 	-- Close position selection after horn if humans and bots mixed

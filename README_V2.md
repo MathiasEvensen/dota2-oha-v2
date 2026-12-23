@@ -10,6 +10,31 @@ installer can switch back to the old script at any time.
 Bots running v2 have names ending in **`.OHA2`** (the workshop version uses `.OHA`), so you can check in game
 which script is loaded.
 
+At the start of a match one bot posts the build number with a credit to the original author (forest0xia), and one line with the chat
+commands. FretBots prints the votes, their results, one line with its own commands, and the bot roles (at 0:20).
+
+### Chat commands
+
+| Command | What it does |
+|---|---|
+| `!pos 2` | swap position with the bot that has it (before the horn) |
+| `!3pos 5` | give the 3rd player of your team position 5 (before the horn) |
+| `!pick HERO`, `!ban HERO` | during hero selection; `!pick` in all chat picks for an enemy bot |
+| `!sp en` | bot language: `en`, `zh`, `ru`, `ja` (default: `Customize.Localization`) |
+
+With FretBots (`-` works as well as `!`):
+
+| Command | What it does |
+|---|---|
+| `!info`, `!networth`, `!getroles` | difficulty and net worth, net worth only, bot roles |
+| `!stats gold`, `!get SETTING` | bonuses the bots got so far, value of a setting |
+| `!diff 3` (host) | change the difficulty |
+| `!ddreset`, `!ddtoggle`, `!ddsuspend`, `!ddenable` (host) | rubber band: off and undone, on/off, off, on |
+| `!set SETTING VALUE`, `!nudge SETTING VALUE` (host) | change a setting |
+| `!kb BOT`, `!enablecheat` (host) | kill a bot, allow cheat commands |
+| `!gs`, `!bs`, `!asound`, `!csound`, `!esound` | random good, bad, Asian, CIS or English sound |
+| `!ps NAME`, `!me SOUND`, `!vo HERO SOUND`, `!voc SOUND` | a certain sound, from your hero, from another hero, from a caster |
+
 ---
 
 ## Install / uninstall

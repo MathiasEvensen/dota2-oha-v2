@@ -247,6 +247,16 @@ elseif SCENARIO == 'mixed_team' then
 	Start('5')
 	check(BotTeam == 3 and HumanTeam == 2, 'bot and human team are known')
 	check(Settings.allyScaleTeam == 2 and Settings.allyScale == 0.5, 'ally scale applies to the bots next to the humans')
+	check(#chat <= 9, 'only the necessary chat lines before the horn: ' .. #chat)
+	-- the bots print their own commands (!sp)
+	local botLine = require('bots/funclib/systems/localization').Get('commands')
+	local text, missing = botLine .. table.concat(chat, '\n'), {}
+	local notListed = { goodsound = 1, badsound = 1, playsound = 1, difficulty = 1, speak = 1, disablegpt = 1 } -- long names; no AI chat in v2
+	local list = io.open('bots/fretbots/settings.lua'):read('*a'):match('local chatCommands =%s*(%b{})'):gsub('%-%-[^\n]*', '')
+	for command in list:gmatch("'(%w+)'") do
+		if not notListed[command] and not text:find('!' .. command .. '%f[%W]') then missing[#missing + 1] = command end
+	end
+	check(#missing == 0, 'the command list is complete ' .. table.concat(missing, ' '))
 	Run(120)
 	check(Roles(2) == 'antimage1 witch_doctor5', 'both ally bots are kept with their roles: ' .. Roles(2))
 	for _ = 1, 20 do Kill(players[6], players[2]) end

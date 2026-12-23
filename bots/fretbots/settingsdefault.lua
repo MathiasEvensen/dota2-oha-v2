@@ -20,7 +20,7 @@
 		-- voting ends when this amount of time has passed since voting began
 		voteEndTime = 40,
 		-- Warning timings for vote ending
-		voteWarnTimes = {10,5},
+		voteWarnTimes = {10},
 		-- are multipliers multiplicative, or additive
 		isMultiplicative = true,
 		-- isPlaySounds set to false disables all sounds
@@ -48,7 +48,7 @@
 			-- Warns players that the bot is very strong if they are over this threshold
 			warningThreshold = 1.2,
 			-- disable warnings altogether here
-			isWarn = true
+			isWarn = false
 		},
 		neutralItems =
 		{

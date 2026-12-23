@@ -166,8 +166,7 @@ function Buff:ColorString(msg, color)
 	return '<font color="'..color..'">'..msg..'</font>'
 end
 
-Buff:Print('Buff mode initialized. Version: ' .. Version.number, Colors.good)
-Buff:Print("Bot link for any feedback: https://github.com/forest0xia/dota2bot-OpenHyperAI . Kudos to BeginnerAI, Fretbots, and ryndrb@; and thanks all for sharing your ideas.", Colors.consoleGood)
+Buff:Print(Version.intro .. '. Buff mode enabled.', Colors.good)
 Timers:CreateTimer(InitTimerName, {endTime = 1, callback = Buff['Init']} )
 -- OHA v2: tell the players in chat when a newer build is on GitHub (Customize.Check_For_Updates)
 do

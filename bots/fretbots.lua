@@ -39,6 +39,7 @@ require 'bots.fretbots.roledetermination'
 -- Neutral items
 require 'bots.fretbots.neutralitems'
 require 'bots.fretbots.modifiers.modifier'
+local Localization = require 'bots/funclib/systems/localization'
 -- OHA v2: tell the players in chat when a newer build is on GitHub (Customize.Check_For_Updates)
 do
 	local ok, err = pcall(function() require('bots.funclib.systems.update_check').Start() end)
@@ -111,6 +112,7 @@ function FretBots:PlayersLoadedTimer()
 		-- Register EntityHurt Listener
 		EntityHurt:RegisterEvents()
 		Modifier:Initialize()
+		Utilities:Print(Localization.Get('fret_commands'), MSG_CONSOLE_GOOD)
 		-- Hero Specific extensions - these will stop themselves if they
 		-- determine that they are not enabled
 		-- Disabled until this works
@@ -179,7 +181,7 @@ if not Flags.isFretBotsInitialized then
 	local teamNames = require 'bots.funclib.data.team_names'
 	if teamNames.maxTeamSize ~= 12 then return end
 	-- Welcome Message
-	Utilities:Print('Welcome to Open Hyper AI (OHA)! FretBots enabled: ' .. Version.number, MSG_GOOD, MATCH_READY)
+	Utilities:Print('FretBots enabled (original by fretmute)', MSG_GOOD, MATCH_READY)
 	-- Register the listener that will run Initialize() once the game starts
 	Utilities:RegsiterGameStateListener(FretBots, 'Initialize', DOTA_GAMERULES_STATE_PRE_GAME )
 	Flags.isFretBotsInitialized = true
