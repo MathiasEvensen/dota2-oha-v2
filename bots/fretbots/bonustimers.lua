@@ -47,7 +47,7 @@ local inits =
 
 -- Internal flags for flagging if stuff has been done
 -- set to true if any given tier has been awarded
-local tiersAwarded = {false,false,false,false,false}
+local tiersAwarded = {false,false,false,false}
 -- current award instance (irrespective of offset). used to index timings
 local award = 1
 -- default neutral timer find interval
@@ -55,7 +55,7 @@ local neutralFindInterval = 1
 -- default neutral timer dole interval
 local neutralDolenterval = 10
 -- max tier
-local maxTier = 5
+local maxTier = 4
 -- Per Minute Timer Interval
 local perMinuteTimerInterval = 60
 -- amount of neutrals found per tier
@@ -452,9 +452,6 @@ function BonusTimers:GameStartBonus()
 			-- bot:SetHPRegenGain(5 * Settings.difficultyScale)
 			-- bot:SetManaRegenGain(5 * Settings.difficultyScale)
 		end
-	end
-	if Settings.difficulty >= 5 and Settings.deathBonus.maxAwards <= 2 then
-		Settings.deathBonus.maxAwards = 2 + Utilities:Clamp(Settings.difficulty / 3, 1, 3)
 	end
 
 	-- Gold

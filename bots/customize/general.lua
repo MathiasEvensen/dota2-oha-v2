@@ -134,6 +134,10 @@ Customize.Fretbots = {
 
     -- Set to play chatwheel taunt sounds when human player died
     Player_Death_Sound = true,
+
+    -- [OHA v2] Rubber band: the further the humans are ahead in kills, the more gold and stats the enemy bots get.
+    -- Mild on difficulty 1-3, strong from 5 up. In a match the host can turn it off with !ddreset.
+    Rubber_Band = true,
 }
 
 -- [OHA v2] How the bots scale over the game (FretBots bonuses + how long cores keep farming late):

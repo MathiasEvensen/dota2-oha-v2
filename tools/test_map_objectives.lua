@@ -32,6 +32,7 @@ function Fu.GetEnemyFountain() return Vector(7000, 7000) end
 function Fu.GetEnemiesNearLoc() return {} end
 function Fu.GetPosition(h) return h.pos end
 function Fu.IsInLaningPhase() return false end
+function Fu.IsMeepoClone(h) return h.clone == true end
 package.loaded['bots/funclib/func_utils'] = Fu
 
 local enemyTowers = {}
@@ -49,7 +50,7 @@ function Unit:GetTeam() return self.team or 2 end
 function Unit:IsNull() return false end
 function Unit:IsAlive() return true end
 function Unit:IsIllusion() return false end
-function Unit:IsBot() return true end
+function Unit:IsBot() return not self.human end
 function Unit:GetHealth() return 900 end
 function Unit:GetMaxHealth() return 1000 end
 function Unit:GetActiveMode() return self.mode or BOT_MODE_FARM end
@@ -124,6 +125,19 @@ lampBot.channel = true; now = 900.1; M.GetDesire(lampBot); M.Think(lampBot)
 now = 901.2; M.GetDesire(lampBot); M.Think(lampBot)
 lampBot.channel = false; now = 901.3; M.GetDesire(lampBot); M.Think(lampBot)
 now = 902; check(M.GetDesire(lampBot) == 0, 'watcher taken: not again')
+
+-- a human team mate takes the shrine in the next window (21:00)
+local human = New({ id = 4, pos = 3, human = true, loc = shrineOur.loc + Vector(100, 0) })
+function GetUnitList(t) return t == UNIT_LIST_ALL and all or { support, carry, human } end
+support.loc = Vector(-7000, -200)
+now = 1262
+check(M.GetDesire(support) > 0, 'shrine is up again at 21:00')
+now = 1264; M.GetDesire(support)
+now = 1266
+check(M.GetDesire(support) == 0 and M.GetDesire(carry) == 0, 'a human took the shrine: bots stay away')
+human.loc = Vector(0, 0)
+now = 1690
+check(M.GetDesire(support) > 0, 'and it is available to bots again in the next window')
 
 print(fails == 0 and 'ALL PASSED' or (fails .. ' FAILED'))
 os.exit(fails == 0 and 0 or 1)

@@ -91,7 +91,8 @@ Patch notes come from the Dota 2 datafeed (`7.41b`…`7.42a`). Item and neutral 
   −0.05 to +0.08 s is added each time. You can change this in `Customize.Humanize` in `bots/customize/general.lua`.
 * **Decision time:** a spell or item on an enemy hero (Hex, stuns, silences, skillshots aimed at a hero) goes out only after the
   bot has wanted it for one more reaction time. Shadow Shaman no longer hexes on the first frame you walk into range. Spells on
-  creeps and casts away from enemies (escapes) are not delayed. `DecisionTime = false` turns this off.
+  creeps and casts away from enemies (escapes) are not delayed. A queued combo (blink + ultimate) is one decision: it goes out
+  completely or not at all. `DecisionTime = false` turns this off.
 * **Fog of war:** `GetUnitToUnitDistance`, `GetUnitToLocationDistance` and `GetExtrapolatedLocation` no longer give the real
   position of an enemy hidden in fog. Before, a cached handle let bots track heroes through the fog.
   Attack and move orders on an enemy hero the bot can't see now go to the place it was last seen, and spells on it are
@@ -182,17 +183,35 @@ On low votes, several bonuses grew with game time no matter which difficulty you
 * Base mana regen used to grow with no limit, to about 10 mana/s at 40 minutes even on difficulty 1. It now grows `f` times as fast and
   is capped at `(2 + 6f) * 1.15`.
 * The rubber band on the human kill lead (dynamic difficulty: GPM base, increment and cap, death-bonus chance and stats) is scaled by `f`,
-  and starts at a bigger kill lead.
+  and starts at a bigger kill lead. It only helps bots on the team that plays against the humans (the team with fewer humans; with
+  equal numbers there is no rubber band and no throttle). `Customize.Fretbots.Rubber_Band = false` turns it off.
+  **It never worked before build 7:** FretBots didn't know which team was the bot team, so the kill lead was always 0. From
+  difficulty 5 up it makes bots a lot richer when they fall behind.
 * Death-award caps are scaled by `max(0.2, f)`, chances by `0.5 + 0.5f`, and bots get at most 1 award per death below difficulty 3.
 * The GPM/XPM catch-up clamp grows `min(1, 1.15f)` times as fast. After minute 30, per-minute gold and XP catch-up shrinks by up to 32% on
   difficulty 1 (over 20 minutes). The first version tapered from minute 25 by up to 48%, and bots hit a wall late.
-* Neutral item timings are pulled toward the real game timings.
+* **Humans and bots on one team** (for example 3 humans + 2 bots against 5 bots):
+  * Enemy bots are measured against the human who plays their position. The positions your ally bots play are taken out first, and
+    their targets are estimated from the humans' income. Before build 7, positions 4 and 5 were measured against the *richest* human,
+    so with three humans the enemy supports got about 80% more gold than in a game with five humans (difficulty 2).
+  * Your ally bots get the same kind of bonuses times `Default_Ally_Scale` (0.5), or the scale you vote for. They get no rubber band
+    and no throttle.
+  * Ally bots join a fight that a human starts within 1600 (after the laning phase, if it isn't hopeless), and they skip a wisdom
+    shrine a human just took.
+  * Position assignment is the same as before v2: each bot plays the position of its own place in the team list, and the humans have
+    the others. With humans in places 1, 3 and 5 the bots play 2 and 4, without `!pos`. FretBots doesn't use the list for its
+    bonuses: it looks at the lanes the ally bots actually go to.
+* Neutral item timings are pulled toward the real game timings. Enhancements are given at the level the game uses for that tier
+  (they were always level 1).
+* The host can change the difficulty during the match with `!diff 3` (or `!set difficulty 3`). Bots keep the neutral items they have
+  and still get the later tiers.
 * **Throttle (all difficulties):** FretBots cuts every bot bonus (per-minute gold/XP and death awards) once the bots lead
   on destroyed buildings: from 10 points down to nothing at 20 (T1 = 1, T2 = 2, T3 = 3, barracks 2 + 4, T4 = 5).
   All T1s and T2s plus one high ground lane is already 18, and the lead only shrinks when the humans destroy bot
   buildings, so the bots lost their bonuses for the rest of the game and fell off a cliff late. v2 only throttles
   while the bots are also ahead in net worth: full bonuses up to a 5% team net worth lead, nothing from a 30% lead
-  (the larger of the building and net-worth values is used).
+  (the larger of the building and net-worth values is used). For the same reason as the rubber band, the throttle had no effect
+  before build 7 with any preset.
 * **`Customize.Scaling`** in `bots/customize/general.lua` picks the scaling: `'current'` (default, as described here),
   `'previous'` (v2 before the late-game fix: building-only throttle, taper from 25 min by up to 60%, late farm desire
   90% -> 70%) or `'original'` (upstream Open Hyper AI: no low-difficulty limits, uncapped mana regen growth,
@@ -231,11 +250,14 @@ To turn it off, set `Customize.Check_For_Updates = false`.
   harmless). Pushing to `main` is what makes players see the notice. To skip the bump for one commit, use `OHA_NO_BUILD_BUMP=1 git commit …`.
 * `tools/test_update_check.lua`: offline test of the in-game update check (`luajit tools/test_update_check.lua`). The `check`
   command and the hook are covered in `tools/test_installer.sh` (section 10), using a local repo as a stand-in for GitHub.
+* `tools/test_fretbots.lua`: runs the real `bots/fretbots.lua` through simulated matches with a mocked server API (vote, roles, bonuses,
+  neutral items, rubber band, throttle, all 20 line-ups of 3 humans + 2 bots, changing the difficulty mid-game).
 * `tools/test_support_lasthit.lua`: offline test of the support last-hit rule (`luajit tools/test_support_lasthit.lua`).
 * `tools/test_illusions_defend.lua`: offline test of the illusion-ignore rule and the defend-priority helpers.
 * `tools/test_humanizer.lua`: offline unit test of the reaction-time module with a mocked bot API
   (`luajit tools/test_humanizer.lua`).
 * `tools/test_humanizer_v2.lua`: high ground vision, orders on unseen heroes, decision time and illusion guessing.
+* `tools/test_team_roam_help.lua`: helping allies versus farm / push, and picking up objective loot.
 * `tools/test_map_objectives.lua`: wisdom shrine / watcher assignment and actions.
 * `tools/lowercase_paths.py`: the migration that lowercased all paths (safe to run again).
-* `git remote upstream` points to forest0xia/dota2bot-OpenHyperAI. The v2 work is on the `v2` branch.
+* `git remote upstream` points to forest0xia/dota2bot-OpenHyperAI. The v2 work is on `main`.

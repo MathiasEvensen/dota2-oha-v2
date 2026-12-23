@@ -55,6 +55,23 @@ function DynamicDifficulty:Adjust(victim)
 	end
 end
 
+-- The adjustments are written to the shared Settings. Bots on the human team must not profit from the
+-- humans being ahead, so they get the cached, unadjusted section.
+function DynamicDifficulty:SettingsFor(bot, section)
+	if Flags.isDynamicDifficultyFinalized and HumanTeam ~= 0 and bot.stats.team == HumanTeam then
+		return cache[section]
+	end
+	return Settings[section]
+end
+
+-- The difficulty was changed mid-game: take over the new base values
+function DynamicDifficulty:RefreshCache()
+	if not Flags.isDynamicDifficultyFinalized then return end
+	cache.gpm.perMinuteScale = Settings.gpm.perMinuteScale
+	cache.xpm.perMinuteScale = Settings.xpm.perMinuteScale
+	cache.deathBonus.chance = Utilities:CloneTable(Settings.deathBonus.chance)
+end
+
 -- Makes an adjustment to one of the two knobs (gpm / xpm)
 function DynamicDifficulty:MakeAdjustment(knob, victim)
 	local bonus, advantage, increments =
@@ -133,7 +150,7 @@ function DynamicDifficulty:AdjustDeathBonus(knob, bot)
 	if Settings.dynamicDifficulty[knob].chanceAdjust ~= nil then
 		bonus, advantage, increments =
 				DynamicDifficulty:GetCurrentAdjustment(Settings.dynamicDifficulty[knob].chanceAdjust, victim)
-		if bonus > 0 then
+		if bonus > 0 and bot.stats.team == BotTeam then
 			bot.stats.chance[knob] = bot.stats.chance[knob] + bonus
 			if Settings.dynamicDifficulty[knob].announce then
 				local msg = 'Bots are behind! Human advantage: '..advantage..' kills. '

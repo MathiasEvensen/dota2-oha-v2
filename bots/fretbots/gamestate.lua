@@ -77,6 +77,7 @@ end
 -- or nil if Throttle is <= 0
 -- Also returns the team to which the throttle applies
 function GameState:GetThrottle()
+	if BotTeam == 0 then return nil end
 	-- if not above threshold, return nil
 	if botLead <= throttleThreshold then return nil end
 	-- else return the throttle
@@ -96,8 +97,7 @@ function GameState:GetThrottle()
 	local okNW, nBot, nHuman = false, nil, nil
 	if bNetWorthAware then
 		okNW, nBot, nHuman = pcall(function()
-			local humanTeam = (BotTeam == RADIANT) and DIRE or RADIANT
-			return DataTables:GetTeamNetWorth(BotTeam), DataTables:GetTeamNetWorth(humanTeam)
+			return DataTables:GetTeamNetWorth(BotTeam), DataTables:GetTeamNetWorth(HumanTeam)
 		end)
 	end
 	if okNW and nHuman ~= nil and nHuman > 0 then
@@ -113,6 +113,7 @@ end
 -- Increments the botLead variable based on points and the team that scored them
 -- Note that the team here is the owner of the dead building, so logic is inverted
 function GameState:IncrementBotLead(points, team)
+	if BotTeam == 0 then return end
 	if team ~= BotTeam then
 		botLead = botLead + points
 	else

@@ -355,9 +355,10 @@ do_update() {
 
 copy_bots() {
   # fresh copy of the repo's bots folder into TARGET (TARGET must not exist)
-  mkdir -p "$TARGET"
-  (cd "$V2_BOTS" && tar cf - .) | (cd "$TARGET" && tar xf -)
-  echo "$V2_BOTS" > "$TARGET/$COPY_MARKER"
+  # (set -e is off when called from an if, so chain the steps)
+  mkdir -p "$TARGET" &&
+    (cd "$V2_BOTS" && tar cf - .) | (cd "$TARGET" && tar xf -) &&
+    echo "$V2_BOTS" > "$TARGET/$COPY_MARKER"
 }
 
 do_install() {

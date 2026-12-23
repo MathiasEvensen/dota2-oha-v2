@@ -79,7 +79,9 @@ function GetDesire()
 end
 
 function GetDesireHelper()
+	-- Think checks these first: an early return below (fleeing, hero logic) must not leave them set
 	bObjectiveActive = false
+	bOutpostActive = false
 	botName = bot:GetUnitName()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end
 
@@ -218,7 +220,6 @@ function GetDesireHelper()
 	----------
 	-- Outpost capture
 	----------
-	bOutpostActive = false
 	local nOutpostDesire = ConsiderOutpostCapture()
 	if nOutpostDesire > 0 then
 		bOutpostActive = true

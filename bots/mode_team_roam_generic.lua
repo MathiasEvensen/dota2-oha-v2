@@ -38,6 +38,7 @@ local PULL_BACK_HOLD = 3 -- seconds to keep pulling back after trigger
 -- Pickup / swap timers
 local PickedItem = nil
 local ObjectiveLootItem = nil -- v2: Tormentor horn / Roshan banner lying on the ground
+local bHelping = false -- v2: the current desire comes from helping an ally or core
 local minPickItemCost = 200
 local ignorePickupList, tryPickCount = {}, 0
 local ConsiderDroppedTime = -90
@@ -214,7 +215,45 @@ local function CheckMovementStuck()
     return 0
 end
 
+-- the item handle stays valid after somebody picked it up, so ask the engine what is still on the ground
+local function IsLootOnGround(loot)
+    if loot == nil or loot.item == nil or loot.item:IsNull() then return false end
+    local sName = loot.item:GetName()
+    for _, d in pairs(GetDroppedItemList()) do
+        if d ~= nil and d.item ~= nil and not d.item:IsNull() and d.item:GetName() == sName
+        and Fu.GetDistance(d.location, loot.location) < 50 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Once a bot helps, its active mode is team_roam: that must not count as "busy with another fight",
+-- or the help desire drops to 0 on the next evaluation and the bot flip-flops between two modes.
+local function IsBusyFighting()
+    return Fu.IsGoingOnSomeone(bot) and bot:GetActiveMode() ~= BOT_MODE_TEAM_ROAM
+end
+
+-- Humans have no bot mode, so go by what they attack.
+local function IsAttackingHero(ally, enemy)
+    if ally:IsBot() then
+        return Fu.IsGoingOnSomeone(ally) and Fu.GetProperTarget(ally) == enemy
+    end
+    return ally:GetAttackTarget() == enemy
+end
+
+-- Think handles these before the help target, so they must not survive the switch to helping
+local function StartHelping()
+    bHelping = true
+    towerTime, towerCreepMode = 0, false
+    bTowerDanger = false
+    bot._ldItemTransfer = false
+end
+
 local function CapForLanePush(desire)
+    -- Help desires already fall off with distance; capping the > 0.6 ones made close fights lose to push
+    -- while farther ones (0.53 - 0.6) won.
+    if bHelping then return desire end
     -- Keep team roam from overpowering pushing — pushing with team is often more important
     -- than roaming to help one ally
     if Fu.IsPushing(bot) then
@@ -304,6 +343,8 @@ function GetDesireHelper()
     ShouldPullBackFromTower = false
     ShouldAttackSpecialUnit = false
     tIgnoredIllusions = nil
+    bHelping = false
+    hTargetCreep = nil -- Think attacks it before anything else, so it must not outlive this evaluation
 
     if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then
         return BOT_MODE_DESIRE_NONE
@@ -353,7 +394,8 @@ function GetDesireHelper()
     end
 
     -- v2: objective loot persists between the 2s dropped-item scans until it is picked up / gone
-    if ObjectiveLootItem ~= nil and (ObjectiveLootItem.item == nil or ObjectiveLootItem.item:IsNull()
+    if ObjectiveLootItem ~= nil and (not IsLootOnGround(ObjectiveLootItem)
+        or Fu.Item.GetEmptyInventoryAmount(bot) == 0
         or GetUnitToLocationDistance(bot, ObjectiveLootItem.location) > 2000) then
         ObjectiveLootItem = nil
     end
@@ -380,6 +422,7 @@ function GetDesireHelper()
                 -- Defending our own building: 0.69 -> 0.55, so even the far end beats push (0.525).
                 local helpDesire = bCoreAtHome and RemapValClamped(distToTarget, 1000, 3300, 0.69, 0.55)
                     or RemapValClamped(distToTarget, 1000, 2500, 0.68, 0.4)
+                StartHelping()
                 -- Scale by bot HP: heavily suppress below 50%, zero below 25%
                 return RemapValClamped(nBotHP, 0.25, 0.7, BOT_MODE_DESIRE_NONE, helpDesire)
             end
@@ -401,6 +444,7 @@ function GetDesireHelper()
             -- Defending our own building: 0.68 -> 0.55 over 1000-3300 (beats push even from far away).
             local helpDesire = bAllyAtHome and RemapValClamped(nHelpDist or 3300, 1000, 3300, 0.68, 0.55)
                 or RemapValClamped(nHelpDist or 2500, 1000, 2500, 0.65, 0.4)
+            StartHelping()
             -- Scale by bot HP: suppress below 50%, zero below 30%
             return RemapValClamped(nBotHP, 0.3, 0.7, BOT_MODE_DESIRE_NONE, helpDesire)
         end
@@ -711,7 +755,9 @@ function X.IgnoreIllusionsThink()
         end
     end
     if vGoal == nil then
-        vGoal = GetLaneFrontLocation(GetTeam(), bot:GetAssignedLane() or LANE_MID, -300)
+        local nLane = bot:GetAssignedLane()
+        if nLane == nil or nLane == LANE_NONE then nLane = LANE_MID end
+        vGoal = GetLaneFrontLocation(GetTeam(), nLane, -300)
     end
     if GetUnitToLocationDistance(bot, vGoal) > 400 then
         bot:Action_MoveToLocation(vGoal + RandomVector(100))
@@ -803,7 +849,7 @@ function ConsiderHelpAlly()
     local nDefPrio = Fu.IsInLaningPhase() and 0 or Fu.GetDefendPriority()
     local nHomeRadius = nRadius + 800 * nDefPrio
     local nModeDesire = bot:GetActiveModeDesire()
-    if Fu.IsGoingOnSomeone(bot) or (Fu.IsRetreating(bot) and nModeDesire > 0.7) then
+    if IsBusyFighting() or (Fu.IsRetreating(bot) and nModeDesire > 0.7) then
         return nil, false
     end
 
@@ -842,7 +888,7 @@ function ConsiderHelpAlly()
                                 or Fu.IsChasingTarget(enemyHero, ally)
                                 or ally:WasRecentlyDamagedByHero(enemyHero, 2.0)))
                         -- follow an ally's own initiation only when we're close by
-                        or (nDistToAlly <= nFollowDist and Fu.IsGoingOnSomeone(ally) and Fu.GetProperTarget(ally) == enemyHero))
+                        or (nDistToAlly <= nFollowDist and IsAttackingHero(ally, enemyHero)))
                     then
                         local d = GetUnitToUnitDistance(bot, ally)
                         if d < bestAllyDist then
@@ -891,7 +937,8 @@ function Think()
             return
         end
         -- No enemies — move to lane
-        local lane = bot:GetAssignedLane() or LANE_MID
+        local lane = bot:GetAssignedLane()
+        if lane == nil or lane == LANE_NONE then lane = LANE_MID end
         bot:Action_MoveToLocation(GetLaneFrontLocation(GetTeam(), lane, 0))
         bot._stuckModeTime = nil
         bot._stuckUnsticking = false
@@ -2028,7 +2075,7 @@ function X.ConsiderHelpWhenCoreIsTargeted()
     if  nClosestCore ~= nil
     and Fu.GetHP(nClosestCore) > 0.2
     and (not Fu.IsCore(bot) or bot.isBear or (Fu.IsCore(bot) and (not Fu.IsInLaningPhase() or Fu.IsInRange(bot, nClosestCore, 1600))))
-    and not Fu.IsGoingOnSomeone(bot)
+    and not IsBusyFighting()
     and not (Fu.IsRetreating(bot) and nModeDesire > 0.8) then
         local nInRangeAlly = Fu.GetAlliesNearLoc(nClosestCore:GetLocation(), 1200)
         local nInRangeEnemy = Fu.GetEnemiesNearLoc(nClosestCore:GetLocation(), 1600)

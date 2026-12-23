@@ -287,7 +287,8 @@ function AwardBonus:GetValue(bot, award)
 	local multiplier = AwardBonus:GetMultiplier(bot.stats.skill, roleScale, variance)
 	local scaled = base * multiplier
 	-- add offset
-	scaled = scaled + Settings.deathBonus.offset[award]
+	local deathBonus = DynamicDifficulty:SettingsFor(bot, 'deathBonus')
+	scaled = scaled + deathBonus.offset[award]
 	debugTable.scaled = scaled
 
 	local diffMultiplier = 1
@@ -304,7 +305,7 @@ function AwardBonus:GetValue(bot, award)
 		clamped = Utilities:Round(scaled, Settings.deathBonus.round[award])
 	else
 		-- base clamp
-		local upperClamp = Settings.deathBonus.clamp[award][2]
+		local upperClamp = deathBonus.clamp[award][2]
 		-- Perhaps scale upper clamp, if enabled
 		if Settings.deathBonus.isClampTimeScaleEnable then
 			dotaTime =  Utilities:GetTime()
@@ -402,9 +403,9 @@ end
 function AwardBonus:GetPerMinuteBonus(bot, gpm, xpm)
 	local botGPM = Utilities:Round(PlayerResource:GetGoldPerMin(bot.stats.id))
 	bot.stats.netWorth = PlayerResource:GetNetWorth(bot.stats.id)
-	local gpmBonus, debugTable = AwardBonus:GetSpecificPerMinuteBonus(bot, botGPM, gpm, Settings.gpm)
+	local gpmBonus, debugTable = AwardBonus:GetSpecificPerMinuteBonus(bot, botGPM, gpm, DynamicDifficulty:SettingsFor(bot, 'gpm'))
 	local botXPM = Utilities:Round(PlayerResource:GetXPPerMin(bot.stats.id))
-	local xpmBonus, debugTable = AwardBonus:GetSpecificPerMinuteBonus(bot, botXPM, xpm, Settings.xpm)
+	local xpmBonus, debugTable = AwardBonus:GetSpecificPerMinuteBonus(bot, botXPM, xpm, DynamicDifficulty:SettingsFor(bot, 'xpm'))
 
 	if bot.newDeathXp ~= nil and bot:GetDeathXP() ~= bot.newDeathXp then
 		bot:SetCustomDeathXP(bot.newDeathXp)
@@ -429,7 +430,8 @@ function AwardBonus:GetPerMinuteBonus(bot, gpm, xpm)
 		else
 			cap = (f < 1) and ((2 + 6 * f) * 1.15) or 25
 		end
-		bot:SetBaseManaRegen(math.min(cap, perMinute * f * Utilities:GetAbsoluteTime() / 60))
+		-- never below the hero's own regen: early on a low vote the formula gives almost nothing
+		bot:SetBaseManaRegen(math.max(bot.stats.baseManaRegen, math.min(cap, perMinute * f * Utilities:GetAbsoluteTime() / 60)))
 	end
 
 	return gpmBonus, xpmBonus

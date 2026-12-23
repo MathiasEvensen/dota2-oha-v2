@@ -114,6 +114,7 @@ function NeutralItems.GiveItem(itemName, hero, isTierDone, nTier)
                 log('[Buff][NeutralItems] tier %s: CreateItem enhancement "%s" returned nil', tostring(nTier), tostring(enhancement.name))
             else
                 enha:SetPurchaseTime(0)
+                if (enhancement.level or 1) > 1 then enha:SetLevel(enhancement.level) end
                 hero:AddItem(enha)
             end
         end

@@ -81,18 +81,12 @@ function DataTables:Initialize()
 
 	-- Method 1: PlayerResource
 	for nTeam = DOTA_TEAM_GOODGUYS, DOTA_TEAM_BADGUYS do
-		local pNum = PlayerResource:GetPlayerCountForTeam(nTeam)
-		for i = 0, pNum - 1 do
-			local playerID = PlayerResource:GetNthPlayerIDOnTeam(nTeam, i)
-			if playerID and playerID >= 0 then
-				local player = PlayerResource:GetPlayer(playerID)
-				if player then
-					local hero = player:GetAssignedHero()
-					if hero then
-						DataTables:GenerateStatsTables(hero)
-						nProcessed[hero] = true
-					end
-				end
+		for _, playerID in ipairs(Utilities:GetTeamPlayerIDs(nTeam)) do
+			local player = PlayerResource:GetPlayer(playerID)
+			local hero = player and player:GetAssignedHero()
+			if hero then
+				DataTables:GenerateStatsTables(hero)
+				nProcessed[hero] = true
 			end
 		end
 	end
@@ -110,8 +104,7 @@ function DataTables:Initialize()
 	log('There are %s Radiant bots!', #AllBots[RADIANT])
 	log('There are %s Dire bots!', #AllBots[DIRE])
 
-	-- Purge human side bots
-	-- DataTables:PurgeHumanSideBots()
+	DataTables:DetermineTeams()
 
 	-- Get Towers (Used for determining bot role, eventually)
 	DataTables:GetTowers()
@@ -342,6 +335,7 @@ function DataTables:GenerateStatsTables(unit)
 		baseArmor = unit:GetPhysicalArmorBaseValue(),
 		-- base Magic Resist
 		baseMagicResist = unit:GetBaseMagicalResistanceValue(),
+		baseManaRegen = unit:GetBaseManaRegen(),
 		-- str gain
 		strengthGain = unit:GetStrengthGain(),
 		-- agi gain
@@ -453,8 +447,10 @@ function DataTables:DoDeathUpdate(victim, killer)
 	-- drop out if no stats table
 	if victim.stats == nil then return end
 	-- Always update team kills
-	victim.stats.botTeamKills = PlayerResource:GetTeamKills(BotTeam)
-	victim.stats.humanTeamKills = PlayerResource:GetTeamKills(HumanTeam)
+	if BotTeam ~= 0 then
+		victim.stats.botTeamKills = PlayerResource:GetTeamKills(BotTeam)
+		victim.stats.humanTeamKills = PlayerResource:GetTeamKills(HumanTeam)
+	end
 	victim.stats.humanKillAdvantage = victim.stats.humanTeamKills - victim.stats.botTeamKills
 	-- ignore kills by non-heroes (they won't have stats tables)
 	if killer.stats == nil then return end
@@ -570,17 +566,42 @@ function DataTables:GetRoleXPM(bot)
 	end
 end
 
+-- Typical income per position relative to each other, to estimate the positions no human plays
+local GPM_SHARE = {1, 0.93, 0.75, 0.55, 0.45}
+local XPM_SHARE = {0.93, 1, 0.8, 0.57, 0.5}
+
+-- values: sorted high to low. order: positions from the highest to the lowest expected value.
+-- Positions played by ally bots (taken) are skipped, so the humans get the ones that are left.
+local function AssignToPositions(values, order, share, taken)
+	local byRole, count, base = {}, 0, 0
+	for _, role in ipairs(order) do
+		if not taken[role] and values[count + 1] ~= nil then
+			count = count + 1
+			byRole[role] = values[count]
+			base = base + values[count] / share[role]
+		end
+	end
+	if count > 0 then
+		for role = 1, 5 do
+			byRole[role] = byRole[role] or base / count * share[role]
+		end
+	end
+	return byRole
+end
+
 -- Returns GPM and XPM tables for humans
 function DataTables:GetPerMinuteTables()
 	local gpm = {}
 	local xpm = {}
 	local names = {}
 	for _,unit in pairs(AllHumanPlayers) do
-		local gp = PlayerResource:GetGoldPerMin(unit.stats.id)
-		local xp = PlayerResource:GetXPPerMin(unit.stats.id)
-		table.insert(gpm,gp)
-		table.insert(xpm,xp)
-		table.insert(names, unit.stats.name)
+		if HumanTeam == 0 or unit.stats.team == HumanTeam or Settings.scalingPreset == 'original' then
+			local gp = PlayerResource:GetGoldPerMin(unit.stats.id)
+			local xp = PlayerResource:GetXPPerMin(unit.stats.id)
+			table.insert(gpm,gp)
+			table.insert(xpm,xp)
+			table.insert(names, unit.stats.name)
+		end
 	end
 	-- specific debug case, pretend we have more players than we do
 	if isDebug and #AllHumanPlayers == 1 then
@@ -591,6 +612,12 @@ function DataTables:GetPerMinuteTables()
 	end
 	Utilities:SortHighToLow(gpm)
 	Utilities:SortHighToLow(xpm)
+	if Settings.scalingPreset ~= 'original' then
+		local taken = {}
+		for _, bot in pairs(AllBots[HumanTeam] or {}) do taken[bot.stats.role] = true end
+		return AssignToPositions(gpm, {1, 2, 3, 4, 5}, GPM_SHARE, taken),
+			AssignToPositions(xpm, {2, 1, 3, 4, 5}, XPM_SHARE, taken)
+	end
 	-- Special case: since these tables are consumed by role, swap XP for 1 and 2
 	local temp = xpm[1]
 	xpm[1] = xpm[2]
@@ -606,6 +633,24 @@ function DataTables:GetSkill(name, role, isBot)
 	-- remember math.Random only returns integers, so multiply / divide by 100
 	local skill = math.random(Settings.skill.variance[role][1] * 100, Settings.skill.variance[role][2] * 100) / 100
 	return skill
+end
+
+-- The human team is the one with more humans. Both stay 0 when neither side has more: then there is no
+-- bot team to help or to hold back.
+function DataTables:DetermineTeams()
+	local humans = { [RADIANT] = 0, [DIRE] = 0 }
+	for _, unit in pairs(AllHumanPlayers) do
+		if humans[unit.stats.team] ~= nil then
+			humans[unit.stats.team] = humans[unit.stats.team] + 1
+		end
+	end
+	BotTeam, HumanTeam = 0, 0
+	if humans[RADIANT] > humans[DIRE] then
+		BotTeam, HumanTeam = DIRE, RADIANT
+	elseif humans[DIRE] > humans[RADIANT] then
+		BotTeam, HumanTeam = RADIANT, DIRE
+	end
+	log('Bot team: %s, human team: %s', BotTeam, HumanTeam)
 end
 
 -- removes bots on the human team from the bots table
@@ -679,8 +724,8 @@ function DataTables:GetRole(hero)
 	-- Try position weights first (covers 127 heroes, data-driven)
 	local okW, posModule = pcall(require, GetScriptDirectory()..'/funclib/data/hero_pos_weights')
 	if not okW then okW, posModule = pcall(require, 'bots.funclib.data.hero_pos_weights') end
-	if okW and posModule and posModule.HeroPositions and posModule.HeroPositions[hero] then
-		local weights = posModule.HeroPositions[hero]
+	local weights = okW and posModule.GetHeroPositions()[hero]
+	if weights then
 		local bestRole = 3  -- default offlane
 		local bestWeight = -1
 		for pos = 1, 5 do
@@ -777,42 +822,9 @@ end
 
 -- Sorts the bots table by role
 function DataTables:SortBotsByRole()
-	local sortedData = { }
-	--local maxBotsInATeam = 12 + 1 -- 12 for 12 v 12, 1 for Lone Druid bear.
-
-	for i = 1, #AllBots[RADIANT] do
-		table.insert(sortedData, i)
+	for _, team in ipairs({RADIANT, DIRE}) do
+		table.sort(AllBots[team], function(a, b) return a.stats.role < b.stats.role end)
 	end
-	for _, bot in pairs(AllBots[RADIANT]) do
-		if type(bot) == 'table' then
-			sortedData[bot.stats.role] = bot
-		end
-	end
-	
-	-- ensure all slots are bots
-	for i = #AllBots[RADIANT], 1, -1 do
-			if type(sortedData[i]) ~= 'table' then
-			table.remove(sortedData, i)
-		end
-	end
-	AllBots[RADIANT] = sortedData
-
-	sortedData = { }
-	for i = 1, #AllBots[DIRE] do
-		table.insert(sortedData,i)
-	end
-	for _, bot in pairs(AllBots[DIRE]) do
-		if type(bot) == 'table' then
-		sortedData[bot.stats.role] = bot
-		end
-	end
-	-- ensure all slots are bots
-	for i = #AllBots[DIRE], 1, -1 do
-			if type(sortedData[i]) ~= 'table' then
-			table.remove(sortedData, i)
-		end
-	end
-	AllBots[DIRE] = sortedData
 	return AllBots
 end
 

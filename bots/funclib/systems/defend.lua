@@ -1210,13 +1210,12 @@ function ____exports.GetDefendDesireHelper(bot, lane)
     -- bots ShouldDefend picked for this building (role-aware), so they beat push (0.525); farm yields to
     -- it (mode_farm). Not when hopeless, and not during laning (laning mode handles trades under our tower).
     if nDefPrio >= 1 and shouldDef and not hopelessFight and not gameState.isLaningPhase and canGetThereFast then
-        local bHitByHero = furthestBuilding:WasRecentlyDamagedByAnyHero(2.0)
-        if not bHitByHero then
-            for _, e in ipairs(Fu.GetEnemiesNearLoc(hub, 1200)) do
-                if Fu.IsValidHero(e) and e:GetAttackTarget() == furthestBuilding then
-                    bHitByHero = true
-                    break
-                end
+        -- (WasRecentlyDamagedByAnyHero only answers for heroes, see global_overrides)
+        local bHitByHero = false
+        for _, e in ipairs(Fu.GetEnemiesNearLoc(hub, 1200)) do
+            if Fu.IsValidHero(e) and e:GetAttackTarget() == furthestBuilding then
+                bHitByHero = true
+                break
             end
         end
         if bHitByHero then

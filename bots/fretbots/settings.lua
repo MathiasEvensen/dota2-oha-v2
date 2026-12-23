@@ -114,6 +114,7 @@ local chatCommands =
 	'speak', 'sp',      -- speak specific language
 
 }
+if Customize.Fretbots.Rubber_Band == false then Settings.dynamicDifficulty.enabled = false end
 if Customize and Customize.Fretbots then
     Settings.isPlaySounds = Customize.Fretbots.Play_Sounds
     Settings.isPlayerDeathSound = Customize.Fretbots.Player_Death_Sound
@@ -188,6 +189,15 @@ function Settings:ApplyDifficultyProfile(difficulty)
 		Settings.deathBonus.chance[k] = v * (0.5 + 0.5 * f)
 	end
 	Settings.deathBonus.maxAwards = (f < 0.6) and 1 or base.maxAwards
+	if (difficulty or 0) >= 5 then
+		Settings.deathBonus.maxAwards = base.maxAwards + Utilities:Clamp(difficulty / 3, 1, 3)
+	end
+	-- the stats tables may be older than the vote, and non-accruing chances are only copied when they are built
+	for _, unit in pairs(AllUnits or {}) do
+		for award, bAccrue in pairs(Settings.deathBonus.accrue) do
+			if not bAccrue then unit.stats.chance[award] = Settings.deathBonus.chance[award] end
+		end
+	end
 
 	for _, knob in ipairs({'gpm', 'xpm', 'levels', 'stats'}) do
 		local b = base.dd[knob]
@@ -203,6 +213,8 @@ function Settings:ApplyDifficultyProfile(difficulty)
 			end
 		end
 	end
+
+	DynamicDifficulty:RefreshCache()
 
 	local msg = string.format('[OHA v2] Difficulty %.1f profile: bonus factor %.2f, scaling %s', difficulty or 0, f, preset)
 	Debug:Print(msg)
@@ -270,21 +282,11 @@ end
 -- Should only work if there are bots in one and only one team with humans - wont't make sense to nurf ally bots again for both sides after picking the difficulty.
 function IsTimeToVoteForAllyBonusScale()
 	local bots, humans = {[2]={},[3]={}}, {[2]={},[3]={}}
-    local playerCount = PlayerResource:GetPlayerCount()
-	-- since all humans should be in 1 team when this feature takes effect, safe to use any human's team.
-	local allyTeam = 2
-    for playerID = 0, playerCount - 1 do
-        local player = PlayerResource:GetPlayer(playerID)
-		if player then
-			local team = PlayerResource:GetTeam(playerID)
-			if PlayerResource:GetSteamID(playerID) == PlayerResource:GetSteamID(100) then
-				table.insert(bots[team], player)
-			elseif team >= 2 and team <= 3 then
-				table.insert(humans[team], player)
-				allyTeam = team
-			else
-				log('Cannot start voting for ally bonus. Invalid player team: %s', team)
-			end
+	-- by player id: GetPlayer() returns nil for some bots
+	for team = 2, 3 do
+		for _, playerID in ipairs(Utilities:GetTeamPlayerIDs(team)) do
+			local isBot = PlayerResource:GetSteamID(playerID) == PlayerResource:GetSteamID(100)
+			table.insert(isBot and bots[team] or humans[team], playerID)
 		end
 	end
 
@@ -292,7 +294,7 @@ function IsTimeToVoteForAllyBonusScale()
 	local isDireMixedTeam = #bots[3] > 0 and #humans[3] > 0
 	local isOnlyOneTeamMixed = Utilities:xor(isRadiantMixedTeam, isDireMixedTeam)
 
-	Settings.allyScaleTeam = allyTeam
+	Settings.allyScaleTeam = isOnlyOneTeamMixed and (isRadiantMixedTeam and 2 or 3) or nil
 
 	return isOnlyOneTeamMixed
 end
@@ -402,7 +404,8 @@ function Settings:ApplyVoteSettings()
 	Settings.difficulty = difficulty
 
 	-- Vote again for ally bot difficulty scale.
-	if Customize.Fretbots.Allow_To_Vote and IsTimeToVoteForAllyBonusScale() then
+	local bHasAllyBots = IsTimeToVoteForAllyBonusScale() -- also sets the team the ally scale applies to
+	if Customize.Fretbots.Allow_To_Vote and bHasAllyBots then
 		isVoteForAllyScale = true
 		isVotingClosed = false
 		Settings.voteEndState = DOTA_GAMERULES_STATE_GAME_IN_PROGRESS
@@ -769,25 +772,7 @@ end
 
 -- Asserts a difficulty level
 function Settings:DoSetDifficultyCommand(tokens)
-	-- tokens[2] will contain the difficulty
-	local difficultyName = tokens[2]
-	local difficulty = {}
-	-- check if it's valid
-	local isValid = false
-	for key, value in pairs(Difficulties) do
-		if value.name == difficultyName then
-			isValid = true
-			difficulty = value
-		end
-	end
-	if isValid then
-		local msg ='Assigning difficulty: '..tostring(difficultyName)
-		Utilities:Print(msg, difficulty.color)
-		Utilities:DeepCopy(difficulty, Settings)
-	else
-		local msg = tostring(difficulty)..' is not a valid difficulty.'
-		Utilities:Print(msg, MSG_CONSOLE_GOOD)
-	end
+	Settings:DoSetCommand({ 'set', 'difficulty', tokens[2] })
 end
 
 -- Toggles Dynamic difficulty
@@ -1130,7 +1115,7 @@ function Settings:SetValue(objectText, value)
 			Settings.difficulty = value
 			Settings.difficultyScale = Settings:CalculateDifficultyScale(value)
 			Settings:ApplyDifficultyProfile(value)
-			NeutralItems:InitializeFindTimings()
+			if Flags.isStatsInitialized then NeutralItems:RescheduleFindTimings() end
 			log('New difficulty: %s. New difficultyScale: %s', Settings.difficulty, Settings.difficultyScale)
 		end
 	elseif #tokens == 2 then

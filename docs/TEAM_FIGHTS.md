@@ -20,7 +20,7 @@ Files: `bots/mode_team_roam_generic.lua` (help logic), `bots/mode_farm_generic.l
 | Team-roam target pick (team_roam) | ≤ 0.64 | Only while farming / pushing / defending / attacking / roaming etc.; picks a hero or creep to hit next |
 | Farm | ≤ 0.6 | Lower with `Customize.Force_Group_Push_Level`, and ×0.9 → ×0.7 after `Group_Up_Minute` |
 | Defend tower | ≤ 0.6 | 0.55 / 0.6 floor while enemy heroes hit the building (`Defend_Priority` 1 / 2); farm yields to it |
-| Push tower | ≤ 0.525 | Team roam is capped at 0.5 while a bot is pushing (`CapForLanePush`) |
+| Push tower | ≤ 0.525 | Other team-roam desires above 0.6 are cut to 0.5 while a bot is pushing (`CapForLanePush`); helping an ally or core is exempt, so close fights beat push |
 | Retreat | 0 → 0.7, or > 1 to run | HP/mana formula plus number of enemies; values above 1 force a run |
 
 Every help desire is also scaled by the bot's own HP: from full value at 70% HP down to 0 at 25–30% HP.
@@ -88,7 +88,7 @@ The Lua is the source of truth (`typescript/` is reference only). `Defend_Priori
 * desire multiplier after laning: T1 ×(1 + prio) (was ×1), T2 ×(3 + prio) (was ×3), T3+ ×5 as before;
 * `ShouldDefend` with 2 enemies near the building: both supports respond (was the closest one), the carry from
   3200 + 800 × prio;
-* while an enemy hero is hitting the building (it took hero damage in the last 2 s or a hero targets it), the bots that
+* while an enemy hero is hitting the building (an enemy hero within 1200 has it as its attack target), the bots that
   `ShouldDefend` picks for that building (role-aware) and that can get there in time get a floor of 0.55 (prio 1) / 0.6 (prio 2). Not in hopeless fights, not during laning;
 * farm: when this bot's own defend desire (`bot._defendDesireByLane`, last second) is ≥ 0.4, farm returns 0.05 below it
   and drops its 3 s commitment floor, so defend wins the farm/defend tie at 0.6.

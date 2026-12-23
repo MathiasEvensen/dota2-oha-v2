@@ -128,26 +128,21 @@ end
 
 function FretBots:CheckBots()
 	-- Count players with assigned heroes
-	local nReady = 0
+	local nReady, nPlayers = 0, 0
 	for nTeam = DOTA_TEAM_GOODGUYS, DOTA_TEAM_BADGUYS do
-		local pNum = PlayerResource:GetPlayerCountForTeam(nTeam)
-		for i = 0, pNum - 1 do
-			local playerID = PlayerResource:GetNthPlayerIDOnTeam(nTeam, i)
-			if playerID and playerID >= 0 then
-				local player = PlayerResource:GetPlayer(playerID)
-				if player and player:GetAssignedHero() then
-					nReady = nReady + 1
-				end
+		for _, playerID in ipairs(Utilities:GetTeamPlayerIDs(nTeam)) do
+			nPlayers = nPlayers + 1
+			local player = PlayerResource:GetPlayer(playerID)
+			if player and player:GetAssignedHero() or PlayerResource:GetSelectedHeroEntity(playerID) then
+				nReady = nReady + 1
 			end
 		end
 	end
 
-	-- A standard 5v5 game has 10 players. With humans, GetPlayer/GetAssignedHero
-	-- may not work for human slots from the server side. Accept 8+ as ready
-	-- (at least 8 bots in a game with 1-2 humans is normal).
-	local MIN_READY = 8
-	if nReady >= MIN_READY then
-		Debug:Print('Found '..nReady..' heroes ready (>= '..MIN_READY..'). Proceeding.')
+	-- Wait for everybody: a human who is still loading would be missing from the bonus targets all match.
+	-- The failsafe below stops waiting after a while.
+	if nPlayers > 0 and nReady >= nPlayers then
+		Debug:Print('Found all '..nReady..' heroes. Proceeding.')
 		isAllPlayersSpawned = true
 	else
 		playerLoadFailSafeDelta = playerLoadFailSafeDelta - 1

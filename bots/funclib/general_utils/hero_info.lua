@@ -7,16 +7,15 @@ end
 
 local PosXHuman = {}
 function Fu.IsPosxHuman(x)
-	if PosXHuman[x] ~= nil then return PosXHuman[x] end
+	if PosXHuman[x] then return true end
 	for _, ally in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES))
 	do
 		if Fu.IsValidHero(ally) and Fu.GetPosition(ally) == x and not ally:IsBot()
 		then
-			PosXHuman[x] = true
+			PosXHuman[x] = DotaTime() > 0 -- `!pos` can still change it before the horn
 			return true
 		end
 	end
-	PosXHuman[x] = false
 	return false
 end
 

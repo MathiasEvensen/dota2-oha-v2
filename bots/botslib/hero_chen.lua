@@ -522,9 +522,12 @@ function X.ConsiderSummonConvert()
     return BOT_ACTION_DESIRE_NONE
 end
 
+local fLastZealotTry = -100
 function X.ConsiderZealot()
     -- 7.42 rework: the active (no target, no mana) resurrects Chen's anointed Zealot creep.
-    -- It is only castable while the Zealot is dead, so just use it when it is safe to do so.
+    -- IsFullyCastable can't tell whether the Zealot is dead: only try now and then, or a refused
+    -- cast would block Holy Persuasion and Divine Favor on every think.
+    if DotaTime() - fLastZealotTry < 5 then return BOT_ACTION_DESIRE_NONE end
     if Zealot == nil or not Zealot:IsTrained() or not Zealot:IsFullyCastable() or Zealot:IsPassive()
     then
         return BOT_ACTION_DESIRE_NONE
@@ -534,6 +537,7 @@ function X.ConsiderZealot()
         return BOT_ACTION_DESIRE_NONE
     end
 
+    fLastZealotTry = DotaTime()
     return BOT_ACTION_DESIRE_HIGH
 end
 

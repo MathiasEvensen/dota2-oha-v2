@@ -42,6 +42,9 @@ function S.Action_AttackUnit(u, t) orders[#orders + 1] = { 'attack', t } end
 function S.Action_UseAbilityOnEntity(u, a, t) orders[#orders + 1] = { 'cast', t } end
 function S.Action_UseAbilityOnLocation(u, a, loc) orders[#orders + 1] = { 'castloc', loc } end
 function S.ActionQueue_UseAbilityOnEntity(u, a, t) orders[#orders + 1] = { 'qcast', t } end
+function S.ActionQueue_UseAbilityOnLocation(u, a, loc) orders[#orders + 1] = { 'qcastloc', loc } end
+function S.ActionQueue_UseAbility(u, a) orders[#orders + 1] = { 'qself', a } end
+function S.ActionQueue_Delay(u, t) orders[#orders + 1] = { 'qdelay', t } end
 function S.Action_ClearActions(u) orders[#orders + 1] = { 'clear' } end
 function S.IsNull(u) return false end
 function S.IsAlive(u) return true end
@@ -147,6 +150,30 @@ check(orders[#orders][1] == 'attack' and orders[#orders][2] == creep, 'held-back
 now = 70; orders = {}
 me:Action_ClearActions(false); me:ActionQueue_UseAbilityOnEntity(ability, lina)
 check(orders[#orders][1] == 'clear', 'old orders (> 1.5 s) are not replayed')
+
+-- combos: a held-back blink must take the rest of the queue with it (no echo slam on the spot)
+now = 80
+local blink, echo, bkb = { GetName = function() return 'item_blink' end }, { GetName = function() return 'echo' end },
+	{ GetName = function() return 'item_black_king_bar' end }
+local function Combo(vLoc)
+	orders = {}
+	me:Action_ClearActions(false)
+	me:ActionQueue_UseAbility(bkb)
+	me:ActionQueue_UseAbilityOnLocation(blink, vLoc)
+	me:ActionQueue_Delay(0.1)
+	me:ActionQueue_UseAbility(echo)
+	me:ActionQueue_UseAbilityOnEntity(ability, lina)
+	local t = {}
+	for _, o in ipairs(orders) do t[#t + 1] = o[1] end
+	return table.concat(t, ' ')
+end
+check(Combo(V(520, 220, 1)) == 'clear qself clear', 'combo held back as a whole: BKB cleared, no ultimate without the blink')
+for _ = 1, 10 do tick(); Combo(V(520, 220, 1)) end
+check(Combo(V(520, 220, 1)) == 'clear qself qcastloc qdelay qself qcast', 'combo goes out as a whole after one decision time')
+check(Combo(nil) == 'clear qself clear', 'target lost (nil location): the whole combo is dropped')
+me:Action_ClearActions(false); orders = {}
+me:ActionQueue_UseAbility(echo)
+check(#orders == 1, 'ClearActions starts a new sequence in the same frame')
 
 ---------------------------------------------------------------- illusions
 now = 100

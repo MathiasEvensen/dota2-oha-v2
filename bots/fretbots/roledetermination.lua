@@ -11,14 +11,14 @@ local HeroPositions = {}
 local function tryLoadWeights()
 	-- Try bot-script-style path first
 	local ok, mod = pcall(require, GetScriptDirectory()..'/funclib/data/hero_pos_weights')
-	if ok and mod and mod.HeroPositions then
-		HeroPositions = mod.HeroPositions
+	if ok and mod and mod.GetHeroPositions then
+		HeroPositions = mod.GetHeroPositions()
 		return true
 	end
 	-- Try dot-separated path (server-side context)
 	ok, mod = pcall(require, 'bots.funclib.data.hero_pos_weights')
-	if ok and mod and mod.HeroPositions then
-		HeroPositions = mod.HeroPositions
+	if ok and mod and mod.GetHeroPositions then
+		HeroPositions = mod.GetHeroPositions()
 		return true
 	end
 	return false
@@ -93,7 +93,7 @@ function RoleDetermination:Timer()
 		local topWeight = 0
 		local botWeight = 0
 
-		if BotTeam == TEAM_RADIANT then
+		if team == TEAM_RADIANT then
 			midWeight = CalcDistanceBetweenEntityOBB(bot, RadiantTowers.MidTier1)
 			topWeight = CalcDistanceBetweenEntityOBB(bot, RadiantTowers.TopTier1)
 			botWeight = CalcDistanceBetweenEntityOBB(bot, RadiantTowers.BotTier1)
@@ -222,7 +222,7 @@ function RoleDetermination:DetermineRoles()
 		if #safeBots == 1 then
 			-- Solo bot in safe lane: pick whichever role fits better
 			local bot = safeBots[1]
-			local heroName = bot.stats.heroName or bot.stats.name or ''
+			local heroName = bot.stats.internalName
 			local w1 = GetHeroPosWeight(heroName, 1)
 			local w5 = GetHeroPosWeight(heroName, 5)
 			local bestRole = (w1 >= w5 and availableRoles[1]) and 1 or 5
@@ -237,8 +237,8 @@ function RoleDetermination:DetermineRoles()
 		elseif #safeBots >= 2 then
 			-- Two+ bots: highest pos 1 weight gets carry, rest get pos 5
 			table.sort(safeBots, function(a, b)
-				local na = a.stats.heroName or a.stats.name or ''
-				local nb = b.stats.heroName or b.stats.name or ''
+				local na = a.stats.internalName
+				local nb = b.stats.internalName
 				return GetHeroPosWeight(na, 1) > GetHeroPosWeight(nb, 1)
 			end)
 			for i, bot in ipairs(safeBots) do
@@ -258,7 +258,7 @@ function RoleDetermination:DetermineRoles()
 		local offBots = botsByLane[LANE_OFF]
 		if #offBots == 1 then
 			local bot = offBots[1]
-			local heroName = bot.stats.heroName or bot.stats.name or ''
+			local heroName = bot.stats.internalName
 			local w3 = GetHeroPosWeight(heroName, 3)
 			local w4 = GetHeroPosWeight(heroName, 4)
 			local bestRole = (w3 >= w4 and availableRoles[3]) and 3 or 4
@@ -272,8 +272,8 @@ function RoleDetermination:DetermineRoles()
 			end
 		elseif #offBots >= 2 then
 			table.sort(offBots, function(a, b)
-				local na = a.stats.heroName or a.stats.name or ''
-				local nb = b.stats.heroName or b.stats.name or ''
+				local na = a.stats.internalName
+				local nb = b.stats.internalName
 				return GetHeroPosWeight(na, 3) > GetHeroPosWeight(nb, 3)
 			end)
 			for i, bot in ipairs(offBots) do
@@ -320,7 +320,7 @@ function RoleDetermination:GetBestBot(lane, role, nTeam)
 	-- Find the bot in this lane with the highest weight for this role
 	for _, bot in ipairs(AllBots[nTeam]) do
 		if bot.stats.lane == lane and not bot.stats.isRoleAssigned then
-			local heroName = bot.stats.heroName or bot.stats.name or 'unknown'
+			local heroName = bot.stats.internalName
 			local weight = GetHeroPosWeight(heroName, role)
 			if weight > bestWeight then
 				bestWeight = weight
@@ -341,7 +341,7 @@ function RoleDetermination:GetBestBot(lane, role, nTeam)
 	bestWeight = -1
 	for _, bot in ipairs(AllBots[nTeam]) do
 		if not bot.stats.isRoleAssigned then
-			local heroName = bot.stats.heroName or bot.stats.name or 'unknown'
+			local heroName = bot.stats.internalName
 			local weight = GetHeroPosWeight(heroName, role)
 			if weight > bestWeight then
 				bestWeight = weight

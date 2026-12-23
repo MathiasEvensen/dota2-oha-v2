@@ -93,49 +93,49 @@ local neutral_items =
 }
 
 -- Enhancements. attrs: which hero primary attributes may roll it
--- ('all' = global pool, otherwise 'str' / 'agi' / 'int' / 'uni').
+-- ('all' = global pool, otherwise 'str' / 'agi' / 'int' / 'uni'). level: item level at that tier (neutral_items.txt).
 local enhancements = {
 	-- Tier 1
-	{ name = "item_enhancement_quickened", tier = 1, attrs = {'all'},        roles = {1, 1, 1, 2, 1}, realName = "Quickened Enhancement" },
-	{ name = "item_enhancement_vital",     tier = 1, attrs = {'all'},        roles = {1, 1, 1, 1, 1}, realName = "Vital Enhancement" },
-	{ name = "item_enhancement_brawny",    tier = 1, attrs = {'str','agi'}, roles = {1, 1, 3, 2, 2}, realName = "Brawny Enhancement" },
-	{ name = "item_enhancement_tough",     tier = 1, attrs = {'str','int'}, roles = {1, 1, 2, 2, 1}, realName = "Tough Enhancement" },
-	{ name = "item_enhancement_alert",     tier = 1, attrs = {'agi','uni'}, roles = {1, 2, 1, 1, 1}, realName = "Alert Enhancement" },
-	{ name = "item_enhancement_mystical",  tier = 1, attrs = {'int','uni'}, roles = {1, 1, 1, 1, 1}, realName = "Mystical Enhancement" },
+	{ name = "item_enhancement_quickened", tier = 1, level = 1, attrs = {'all'},        roles = {1, 1, 1, 2, 1}, realName = "Quickened Enhancement" },
+	{ name = "item_enhancement_vital",     tier = 1, level = 1, attrs = {'all'},        roles = {1, 1, 1, 1, 1}, realName = "Vital Enhancement" },
+	{ name = "item_enhancement_brawny",    tier = 1, level = 1, attrs = {'str','agi'}, roles = {1, 1, 3, 2, 2}, realName = "Brawny Enhancement" },
+	{ name = "item_enhancement_tough",     tier = 1, level = 1, attrs = {'str','int'}, roles = {1, 1, 2, 2, 1}, realName = "Tough Enhancement" },
+	{ name = "item_enhancement_alert",     tier = 1, level = 1, attrs = {'agi','uni'}, roles = {1, 2, 1, 1, 1}, realName = "Alert Enhancement" },
+	{ name = "item_enhancement_mystical",  tier = 1, level = 1, attrs = {'int','uni'}, roles = {1, 1, 1, 1, 1}, realName = "Mystical Enhancement" },
 
 	-- Tier 2
-	{ name = "item_enhancement_quickened", tier = 2, attrs = {'all'},        roles = {1, 1, 1, 2, 1}, realName = "Quickened Enhancement" },
-	{ name = "item_enhancement_vital",     tier = 2, attrs = {'all'},        roles = {1, 1, 1, 1, 1}, realName = "Vital Enhancement" },
-	{ name = "item_enhancement_brawny",    tier = 2, attrs = {'str','agi'}, roles = {1, 1, 3, 2, 2}, realName = "Brawny Enhancement" },
-	{ name = "item_enhancement_tough",     tier = 2, attrs = {'str','int'}, roles = {1, 1, 2, 2, 1}, realName = "Tough Enhancement" },
-	{ name = "item_enhancement_crude",     tier = 2, attrs = {'str'},        roles = {2, 1, 2, 1, 1}, realName = "Crude Enhancement" },
-	{ name = "item_enhancement_alert",     tier = 2, attrs = {'agi','uni'}, roles = {1, 2, 1, 1, 1}, realName = "Alert Enhancement" },
-	{ name = "item_enhancement_nimble",    tier = 2, attrs = {'agi'},        roles = {1, 1, 1, 1, 1}, realName = "Nimble Enhancement" },
-	{ name = "item_enhancement_mystical",  tier = 2, attrs = {'int','uni'}, roles = {1, 1, 1, 1, 1}, realName = "Mystical Enhancement" },
-	{ name = "item_enhancement_keen_eyed", tier = 2, attrs = {'int'},        roles = {1, 1, 1, 1, 2}, realName = "Keen-eyed Enhancement" },
-	{ name = "item_enhancement_titanic",   tier = 2, attrs = {'uni'},        roles = {1, 1, 1, 1, 1}, realName = "Titanic Enhancement" },
+	{ name = "item_enhancement_quickened", tier = 2, level = 2, attrs = {'all'},        roles = {1, 1, 1, 2, 1}, realName = "Quickened Enhancement" },
+	{ name = "item_enhancement_vital",     tier = 2, level = 2, attrs = {'all'},        roles = {1, 1, 1, 1, 1}, realName = "Vital Enhancement" },
+	{ name = "item_enhancement_brawny",    tier = 2, level = 2, attrs = {'str','agi'}, roles = {1, 1, 3, 2, 2}, realName = "Brawny Enhancement" },
+	{ name = "item_enhancement_tough",     tier = 2, level = 2, attrs = {'str','int'}, roles = {1, 1, 2, 2, 1}, realName = "Tough Enhancement" },
+	{ name = "item_enhancement_crude",     tier = 2, level = 1, attrs = {'str'},        roles = {2, 1, 2, 1, 1}, realName = "Crude Enhancement" },
+	{ name = "item_enhancement_alert",     tier = 2, level = 2, attrs = {'agi','uni'}, roles = {1, 2, 1, 1, 1}, realName = "Alert Enhancement" },
+	{ name = "item_enhancement_nimble",    tier = 2, level = 1, attrs = {'agi'},        roles = {1, 1, 1, 1, 1}, realName = "Nimble Enhancement" },
+	{ name = "item_enhancement_mystical",  tier = 2, level = 2, attrs = {'int','uni'}, roles = {1, 1, 1, 1, 1}, realName = "Mystical Enhancement" },
+	{ name = "item_enhancement_keen_eyed", tier = 2, level = 1, attrs = {'int'},        roles = {1, 1, 1, 1, 2}, realName = "Keen-eyed Enhancement" },
+	{ name = "item_enhancement_titanic",   tier = 2, level = 1, attrs = {'uni'},        roles = {1, 1, 1, 1, 1}, realName = "Titanic Enhancement" },
 
 	-- Tier 3
-	{ name = "item_enhancement_quickened", tier = 3, attrs = {'all'},        roles = {1, 1, 1, 2, 1}, realName = "Quickened Enhancement" },
-	{ name = "item_enhancement_greedy",    tier = 3, attrs = {'all'},        roles = {0, 0, 1, 2, 2}, realName = "Greedy Enhancement" },
-	{ name = "item_enhancement_brawny",    tier = 3, attrs = {'str','agi'}, roles = {1, 1, 3, 2, 2}, realName = "Brawny Enhancement" },
-	{ name = "item_enhancement_tough",     tier = 3, attrs = {'str','int'}, roles = {1, 1, 2, 2, 1}, realName = "Tough Enhancement" },
-	{ name = "item_enhancement_crude",     tier = 3, attrs = {'str'},        roles = {2, 1, 2, 1, 1}, realName = "Crude Enhancement" },
-	{ name = "item_enhancement_alert",     tier = 3, attrs = {'agi','uni'}, roles = {1, 2, 1, 1, 1}, realName = "Alert Enhancement" },
-	{ name = "item_enhancement_nimble",    tier = 3, attrs = {'agi'},        roles = {1, 1, 1, 1, 1}, realName = "Nimble Enhancement" },
-	{ name = "item_enhancement_mystical",  tier = 3, attrs = {'int','uni'}, roles = {1, 1, 1, 1, 1}, realName = "Mystical Enhancement" },
-	{ name = "item_enhancement_keen_eyed", tier = 3, attrs = {'int'},        roles = {1, 1, 1, 1, 2}, realName = "Keen-eyed Enhancement" },
-	{ name = "item_enhancement_titanic",   tier = 3, attrs = {'uni'},        roles = {1, 1, 1, 1, 1}, realName = "Titanic Enhancement" },
+	{ name = "item_enhancement_quickened", tier = 3, level = 3, attrs = {'all'},        roles = {1, 1, 1, 2, 1}, realName = "Quickened Enhancement" },
+	{ name = "item_enhancement_greedy",    tier = 3, level = 1, attrs = {'all'},        roles = {0, 0, 1, 2, 2}, realName = "Greedy Enhancement" },
+	{ name = "item_enhancement_brawny",    tier = 3, level = 3, attrs = {'str','agi'}, roles = {1, 1, 3, 2, 2}, realName = "Brawny Enhancement" },
+	{ name = "item_enhancement_tough",     tier = 3, level = 3, attrs = {'str','int'}, roles = {1, 1, 2, 2, 1}, realName = "Tough Enhancement" },
+	{ name = "item_enhancement_crude",     tier = 3, level = 2, attrs = {'str'},        roles = {2, 1, 2, 1, 1}, realName = "Crude Enhancement" },
+	{ name = "item_enhancement_alert",     tier = 3, level = 3, attrs = {'agi','uni'}, roles = {1, 2, 1, 1, 1}, realName = "Alert Enhancement" },
+	{ name = "item_enhancement_nimble",    tier = 3, level = 2, attrs = {'agi'},        roles = {1, 1, 1, 1, 1}, realName = "Nimble Enhancement" },
+	{ name = "item_enhancement_mystical",  tier = 3, level = 3, attrs = {'int','uni'}, roles = {1, 1, 1, 1, 1}, realName = "Mystical Enhancement" },
+	{ name = "item_enhancement_keen_eyed", tier = 3, level = 2, attrs = {'int'},        roles = {1, 1, 1, 1, 2}, realName = "Keen-eyed Enhancement" },
+	{ name = "item_enhancement_titanic",   tier = 3, level = 2, attrs = {'uni'},        roles = {1, 1, 1, 1, 1}, realName = "Titanic Enhancement" },
 
 	-- Tier 4
-	{ name = "item_enhancement_timeless",    tier = 4, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Timeless Enhancement" },
-	{ name = "item_enhancement_evolved",     tier = 4, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Evolved Enhancement" },
-	{ name = "item_enhancement_fleetfooted", tier = 4, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Fleetfooted Enhancement" },
-	{ name = "item_enhancement_vampiric",    tier = 4, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Vampiric Enhancement" },
-	{ name = "item_enhancement_hulking",     tier = 4, attrs = {'str'}, roles = {1, 1, 1, 1, 1}, realName = "Hulking Enhancement" },
-	{ name = "item_enhancement_audacious",   tier = 4, attrs = {'agi'}, roles = {1, 2, 1, 1, 1}, realName = "Audacious Enhancement" },
-	{ name = "item_enhancement_feverish",    tier = 4, attrs = {'int'}, roles = {1, 1, 1, 1, 1}, realName = "Feverish Enhancement" },
-	{ name = "item_enhancement_manic",       tier = 4, attrs = {'uni'}, roles = {1, 1, 1, 1, 1}, realName = "Manic Enhancement" },
+	{ name = "item_enhancement_timeless",    tier = 4, level = 1, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Timeless Enhancement" },
+	{ name = "item_enhancement_evolved",     tier = 4, level = 1, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Evolved Enhancement" },
+	{ name = "item_enhancement_fleetfooted", tier = 4, level = 1, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Fleetfooted Enhancement" },
+	{ name = "item_enhancement_vampiric",    tier = 4, level = 1, attrs = {'all'}, roles = {1, 1, 1, 1, 1}, realName = "Vampiric Enhancement" },
+	{ name = "item_enhancement_hulking",     tier = 4, level = 1, attrs = {'str'}, roles = {1, 1, 1, 1, 1}, realName = "Hulking Enhancement" },
+	{ name = "item_enhancement_audacious",   tier = 4, level = 1, attrs = {'agi'}, roles = {1, 2, 1, 1, 1}, realName = "Audacious Enhancement" },
+	{ name = "item_enhancement_feverish",    tier = 4, level = 1, attrs = {'int'}, roles = {1, 1, 1, 1, 1}, realName = "Feverish Enhancement" },
+	{ name = "item_enhancement_manic",       tier = 4, level = 1, attrs = {'uni'}, roles = {1, 1, 1, 1, 1}, realName = "Manic Enhancement" },
 }
 
 -- Number of neutral tiers in the current patch

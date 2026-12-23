@@ -430,6 +430,19 @@ function Utilities:GetPlayerCount()
 	return PlayerResource:GetPlayerCountForTeam(TEAM_RADIANT) +  PlayerResource:GetPlayerCountForTeam(TEAM_DIRE)
 end
 
+-- Player ids of a team. Whether GetNthPlayerIDOnTeam counts from 0 or 1 is undocumented, so try both ends.
+function Utilities:GetTeamPlayerIDs(team)
+	local ids, seen = {}, {}
+	for i = 0, PlayerResource:GetPlayerCountForTeam(team) do
+		local playerID = PlayerResource:GetNthPlayerIDOnTeam(team, i)
+		if playerID and playerID >= 0 and not seen[playerID] then
+			seen[playerID] = true
+			table.insert(ids, playerID)
+		end
+	end
+	return ids
+end
+
 -- returns the number of human players in the game
 function Utilities:GetNumberOfHumans()
 	local count = PlayerResource:GetPlayerCount()
@@ -446,8 +459,8 @@ end
 -- returns html color code for the team/position a player occupies
 function Utilities:GetPlayerColor(playerID)
 	for team = TEAM_RADIANT, TEAM_DIRE do
-		for index = 1, 5 do
-			if PlayerResource:GetNthPlayerIDOnTeam(team, index) == playerID then
+		for index, id in ipairs(Utilities:GetTeamPlayerIDs(team)) do
+			if id == playerID then
 				return playerColors[team][index]
 			end
 		end
@@ -458,8 +471,8 @@ end
 -- Use this to filter out coaches / observers
 function Utilities:IsTeamPlayer(playerID)
 	for team = TEAM_RADIANT, TEAM_DIRE do
-		for index = 1, 5 do
-			if PlayerResource:GetNthPlayerIDOnTeam(team, index) == playerID then
+		for _, id in ipairs(Utilities:GetTeamPlayerIDs(team)) do
+			if id == playerID then
 				return true
 			end
 		end
@@ -561,7 +574,7 @@ function Utilities:GetHostPlayerID()
 	if hostID >= 0 then return hostID end
 	for i = 0, PlayerResource:GetPlayerCount() do
 		local player = PlayerResource:GetPlayer(i)
-		local isHost = GameRules:PlayerHasCustomGameHostPrivileges(player)
+		local isHost = player and GameRules:PlayerHasCustomGameHostPrivileges(player)
 		if isHost then
 			hostID = i
 			return i

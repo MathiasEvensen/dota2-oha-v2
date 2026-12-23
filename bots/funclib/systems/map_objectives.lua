@@ -231,6 +231,31 @@ local function ShrineAvailable(e)
 	return w >= 1 and e.takenWindow < w
 end
 
+-- a human team mate who stands at a shrine long enough took it: bots don't walk there again in this window
+local function NoteHumansAtShrines()
+	local w = ShrineWindow()
+	if w < 1 then return end
+	for _, e in pairs(S.shrines) do
+		if ShrineAvailable(e) then
+			local bHuman = false
+			for _, ally in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES) or {}) do
+				if not ally:IsBot() and ally:IsAlive() and not ally:IsIllusion()
+				and GetUnitToLocationDistance(ally, e.loc) <= 300 then
+					bHuman = true
+					break
+				end
+			end
+			if not bHuman or EnemiesNear(e.loc, 600) then
+				e.humanSince = nil
+			elseif e.humanSince == nil or e.humanWindow ~= w then
+				e.humanSince, e.humanWindow = Now(), w
+			elseif Now() - e.humanSince >= 3 then
+				e.takenWindow = w
+			end
+		end
+	end
+end
+
 local function ConsiderShrine(bot, st)
 	local w = ShrineWindow()
 	if w < 1 then return 0, nil end
@@ -429,10 +454,13 @@ end
 -- returns desire (0 = nothing to do). Call from GetDesire, then M.Think from Think.
 function M.GetDesire(bot)
 	if bot == nil or not bot:IsAlive() or bot:IsIllusion() then return 0 end
+	-- clones share the PlayerID, so a claim would send all of them
+	if Fu.IsMeepoClone(bot) then return 0 end
 	Scan()
 	bot._ohaObj = bot._ohaObj or {}
 	local st = bot._ohaObj
 	st.active = nil
+	NoteHumansAtShrines()
 
 	local nShrine, eShrine = ConsiderShrine(bot, st)
 	if nShrine > 0 then

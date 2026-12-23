@@ -150,6 +150,7 @@ function NeutralItems:CreateAndInsert(bot, itemName, tier)
 			local enha = CreateItem(enhancement.name, bot, bot)
 			if enha ~= nil then
 				enha:SetPurchaseTime(0)
+				if enhancement.level > 1 then enha:SetLevel(enhancement.level) end
 				bot:AddItem(enha)
 			end
 		end
@@ -389,6 +390,15 @@ function NeutralItems:InitializeFindTimings()
 			else
 				log('[ERROR] failed to process bot: %s, team: %s', bot, team)
 			end
+		end
+	end
+end
+
+-- The difficulty was changed mid-game: new timing for the next tier, tiers already found stay found
+function NeutralItems:RescheduleFindTimings()
+	for team = 2, 3 do
+		for _, bot in ipairs(AllBots[team]) do
+			NeutralItems:SetBotFindTier(bot, bot.stats.neutralsFound + 1)
 		end
 	end
 end

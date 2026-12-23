@@ -146,7 +146,8 @@ local function IsFlyingEye(u)
 		return not okF or fly == true
 	end
 	local okN, name = pcall(u.GetUnitName, u)
-	if okN and name ~= nil and (string.find(name, 'hawk') or string.find(name, 'familiar') or string.find(name, 'wisp')) then
+	if okN and name ~= nil and not string.find(name, 'npc_dota_hero_') -- Io is npc_dota_hero_wisp
+	and (string.find(name, 'hawk') or string.find(name, 'familiar') or string.find(name, 'wisp')) then
 		return true
 	end
 	for _, m in ipairs(FLYING_VISION_MODIFIERS) do
@@ -448,7 +449,7 @@ if o_GetHeroLastSeenInfo ~= nil then
 		local now = Now()
 		if tHeightHidden[nPlayerID] ~= now then return info end
 		local s = tOurSeen[nPlayerID]
-		if s ~= nil and s.t ~= now then
+		if s ~= nil then
 			return { { location = s.loc, time_since_seen = now - s.t } }
 		end
 		return { { location = d.location, time_since_seen = 30 } }
@@ -726,27 +727,76 @@ local function DecisionReady(self, hAbility, sTargetKey)
 	return (now - s.first) >= s.delay
 end
 
-local function WrapCastOnEntity(sName, bRestore)
+-- Combos (blink -> echo slam) are queued in one frame, and the later casts often have no target of their own.
+-- Holding back only the blink would cast the ultimate on the spot, so a queued sequence is one decision:
+-- it goes out completely or not at all. Action_ClearActions starts a new sequence.
+local o_ClearActions = CDOTA_Bot_Script.Action_ClearActions
+if o_ClearActions ~= nil then
+	CDOTA_Bot_Script.Action_ClearActions = function(self, ...)
+		if type(self) == 'table' then self._ohaSeq = nil end
+		return o_ClearActions(self, ...)
+	end
+end
+
+local function Sequence(self)
+	local now = Now()
+	local s = self._ohaSeq
+	if s == nil or s.t ~= now then
+		s = { t = now, held = false, go = false, queued = false }
+		self._ohaSeq = s
+	end
+	return s
+end
+
+local function HoldBack(self, seq, bRestore)
+	seq.held = true
+	if seq.queued then
+		seq.queued = false
+		if o_ClearActions ~= nil then o_ClearActions(self, false) end
+	end
+	if bRestore then RestoreOrder(self) end
+end
+
+local function WrapCastOnEntity(prefix)
+	local sName = prefix..'UseAbilityOnEntity'
 	local original = CDOTA_Bot_Script[sName]
 	if original == nil then return end
+	local bQueue = prefix == 'ActionQueue_'
+	local bRestore = prefix ~= 'ActionPush_' -- a push doesn't clear the current order, nothing to restore
 	CDOTA_Bot_Script[sName] = function(self, hAbility, hTarget, ...)
-		if hAbility ~= nil and hTarget ~= nil and type(hTarget) == 'table' and Cfg.Enable
+		if not Cfg.Enable then return original(self, hAbility, hTarget, ...) end
+		local seq = Sequence(self)
+		if bQueue and seq.held then return end
+		if hAbility ~= nil and hTarget ~= nil and type(hTarget) == 'table'
 		and IsHeroUnit(hTarget) and IsEnemy(hTarget) then
 			local key = HeroKey(hTarget)
-			if not IsSeen(hTarget) or (key ~= nil and not DecisionReady(self, hAbility, key)) then
-				if bRestore then RestoreOrder(self) end
+			if not IsSeen(hTarget)
+			or (key ~= nil and not (bQueue and seq.go) and not DecisionReady(self, hAbility, key)) then
+				HoldBack(self, seq, bRestore)
 				return
 			end
+			seq.go = true
 		end
+		if bQueue then seq.queued = true end
 		return original(self, hAbility, hTarget, ...)
 	end
 end
 
-local function WrapCastOnLocation(sName, bRestore)
+local function WrapCastOnLocation(prefix)
+	local sName = prefix..'UseAbilityOnLocation'
 	local original = CDOTA_Bot_Script[sName]
 	if original == nil then return end
+	local bQueue = prefix == 'ActionQueue_'
+	local bRestore = prefix ~= 'ActionPush_'
 	CDOTA_Bot_Script[sName] = function(self, hAbility, vLoc, ...)
-		if hAbility ~= nil and vLoc ~= nil and Cfg.Enable and Cfg.DecisionTime and not IsEnemy(self) then
+		if not Cfg.Enable then return original(self, hAbility, vLoc, ...) end
+		local seq = Sequence(self)
+		if bQueue and seq.held then return end
+		if vLoc == nil then -- GetLocation / GetExtrapolatedLocation of a target that just went into the fog
+			HoldBack(self, seq, bRestore)
+			return
+		end
+		if hAbility ~= nil and Cfg.DecisionTime and not IsEnemy(self) then
 			-- aimed at (or next to) an enemy hero we see: same decision time
 			local best, bestD2 = nil, 400 * 400
 			for _, u in pairs(GetUnitList(UNIT_LIST_ENEMY_HEROES) or {}) do
@@ -757,20 +807,35 @@ local function WrapCastOnLocation(sName, bRestore)
 				end
 			end
 			local key = best and HeroKey(best)
-			if key ~= nil and not DecisionReady(self, hAbility, key) then
-				if bRestore then RestoreOrder(self) end
-				return
+			if key ~= nil then
+				if not (bQueue and seq.go) and not DecisionReady(self, hAbility, key) then
+					HoldBack(self, seq, bRestore)
+					return
+				end
+				seq.go = true
 			end
 		end
+		if bQueue then seq.queued = true end
 		return original(self, hAbility, vLoc, ...)
 	end
 end
 
 for _, prefix in ipairs({ 'Action_', 'ActionPush_', 'ActionQueue_' }) do
-	-- ActionPush_ doesn't clear the current order, nothing to restore there
-	local bRestore = prefix ~= 'ActionPush_'
-	WrapCastOnEntity(prefix..'UseAbilityOnEntity', bRestore)
-	WrapCastOnLocation(prefix..'UseAbilityOnLocation', bRestore)
+	WrapCastOnEntity(prefix)
+	WrapCastOnLocation(prefix)
+end
+
+for _, sName in ipairs({ 'UseAbility', 'UseAbilityOnTree', 'Delay', 'AttackUnit', 'AttackMove',
+	'MoveToLocation', 'MoveDirectly', 'MoveToUnit' }) do
+	local original = CDOTA_Bot_Script['ActionQueue_'..sName]
+	if original ~= nil then
+		CDOTA_Bot_Script['ActionQueue_'..sName] = function(self, ...)
+			local seq = Sequence(self)
+			if seq.held then return end
+			seq.queued = true
+			return original(self, ...)
+		end
+	end
 end
 
 H.Config = Cfg
